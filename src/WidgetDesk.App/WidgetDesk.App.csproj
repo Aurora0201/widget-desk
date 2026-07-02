@@ -14,9 +14,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="config\**\*.*" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="widgets\**\*.*" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="themes\**\*.*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="defaults\**\*.*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

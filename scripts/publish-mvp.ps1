@@ -1,7 +1,8 @@
 # Publish WidgetDesk MVP package to artifacts/widgetdesk-mvp
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$outputDir = Join-Path $repoRoot "artifacts" "widgetdesk-mvp"
+$artifactsDir = Join-Path $repoRoot "artifacts"
+$outputDir = Join-Path $artifactsDir "widgetdesk-mvp"
 
 # Clean output directory
 if (Test-Path $outputDir) {
@@ -9,7 +10,8 @@ if (Test-Path $outputDir) {
 }
 
 # Publish
-dotnet publish (Join-Path $repoRoot "src" "WidgetDesk.App" "WidgetDesk.App.csproj") `
+$appProject = Join-Path (Join-Path (Join-Path $repoRoot "src") "WidgetDesk.App") "WidgetDesk.App.csproj"
+dotnet publish $appProject `
     -c Release `
     -o $outputDir
 
