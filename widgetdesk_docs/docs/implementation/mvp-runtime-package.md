@@ -1,118 +1,135 @@
 # MVP Runtime Package
 
-WidgetDesk can be published as a standalone Windows runtime package. This documents how to build, run, reset, and verify the MVP package.
+WidgetDesk can be published as a standalone Windows runtime package. This document is the source of truth for building, running, resetting, and smoke-testing the MVP package.
 
-## Building the Package
+## Current State
 
-Run the publish script:
+- Package output: `artifacts/widgetdesk-mvp/`
+- Main executable: `artifacts/widgetdesk-mvp/WidgetDesk.App.exe`
+- Bundled defaults: `artifacts/widgetdesk-mvp/defaults/`
+- Default user state: `%AppData%/WidgetDesk`
+- Temporary user state for tests: pass `--user-data-dir <path>`
+
+The published package must not contain editable top-level `config/`, `themes/`, or `widgets/` directories. Runtime user state is seeded from `defaults/` into the user data directory on first launch.
+
+## Build
+
+Preferred:
 
 ```powershell
 .\scripts\publish-mvp.ps1
 ```
 
-Or directly:
+Equivalent direct command:
 
 ```powershell
 dotnet publish src\WidgetDesk.App\WidgetDesk.App.csproj -c Release -o artifacts\widgetdesk-mvp
 ```
 
-The output lands under `artifacts/widgetdesk-mvp/`. The package contains:
+Expected package contents:
 
-- `WidgetDesk.App.exe` — the main runtime executable
-- `defaults/` — read-only bundled default config, themes, and web widget assets
-- All runtime dependencies (.dll files)
+- `WidgetDesk.App.exe`: main runtime executable
+- `defaults/`: read-only default config, themes, widget settings, and web widget assets
+- runtime `.dll`, `.json`, and WebView2 dependency files
 
-## Running the Package
+## Run
 
 ```powershell
 .\artifacts\widgetdesk-mvp\WidgetDesk.App.exe
 ```
 
-On first launch, the app seeds default configuration into:
+On first launch, WidgetDesk seeds missing files into:
 
-```
+```text
 %AppData%/WidgetDesk/
   config/
-    app.toml          — application settings (theme, hot reload, tray)
-    layout.json       — widget instance placements
-    plugins.json      — plugin enablement
-    widgets/          — per-instance settings files
-  themes/             — design-token theme files
-  widgets/weather-card/ — bundled web widget assets
+    app.toml
+    layout.json
+    plugins.json
+    widgets/
+      clock-main.json
+      performance-main.json
+      launcher-main.json
+      weather-main.json
+      calendar-main.json
+  themes/
+    macos-glass.json
+    minimal-solid.json
+  widgets/
+    weather-card/
+      widget.json
+      dist/index.html
 ```
 
-User configuration is stored here and survives upgrades (files are never overwritten after creation).
+Existing user files are not overwritten during normal startup.
 
-## Command Line Arguments
+## Commands
 
 | Argument | Description |
 |---|---|
-| `--user-data-dir <path>` | Override the user config directory (default: `%AppData%/WidgetDesk`) |
-| `--reset-user-config` | Delete and re-seed the user config directory |
-| `--smoke-reload-layout` | Start, reload layout, verify, and exit (for smoke testing) |
-| `--smoke-manager-crud` | Run manager CRUD operations and exit |
-| `--smoke-mvp-package` | Verify the package structure and CRUD flow, then exit |
+| `--user-data-dir <path>` | Override the user state directory. Use this for smoke tests. |
+| `--reset-user-config` | Delete and re-seed the target user state directory. |
+| `--smoke-reload-layout` | Start, reload layout, write validation report, and exit. |
+| `--smoke-manager-crud` | Run manager add, enable, layout update, remove, reload, and exit. |
+| `--smoke-mvp-package` | Verify package/user-state structure and CRUD flow, then exit. |
 
-### Examples
+Reset safety: `--reset-user-config` only deletes a target whose final directory name contains `WidgetDesk` or that is under the system temp directory.
 
-Run from source with a temporary config:
+## Smoke Test
+
+Use a temporary user directory so real `%AppData%/WidgetDesk` is not touched:
 
 ```powershell
-dotnet run --project src\WidgetDesk.App\WidgetDesk.App.csproj -- --user-data-dir %TEMP%\wd-test --smoke-mvp-package
+$dataDir = Join-Path $env:TEMP "WidgetDesk-Smoke-Package"
+Remove-Item $dataDir -Recurse -Force -ErrorAction SilentlyContinue
+$exe = Resolve-Path artifacts\widgetdesk-mvp\WidgetDesk.App.exe
+$p = Start-Process -FilePath $exe -ArgumentList @("--user-data-dir", $dataDir, "--smoke-mvp-package") -Wait -PassThru
+$p.ExitCode
 ```
 
-Reset user config:
+Exit code `0` means the package smoke passed. Because `WidgetDesk.App.exe` is a Windows GUI executable, prefer `Start-Process -Wait -PassThru` when scripting package checks.
+
+## Reset
+
+Default user config reset:
 
 ```powershell
 .\artifacts\widgetdesk-mvp\WidgetDesk.App.exe --reset-user-config
 ```
 
-## Package Smoke Test
-
-To verify a published package:
+Test reset with a temporary directory:
 
 ```powershell
-$dataDir = Join-Path $env:TEMP "WidgetDesk-Smoke-Package"
-Remove-Item $dataDir -Recurse -Force -ErrorAction SilentlyContinue
-.\artifacts\widgetdesk-mvp\WidgetDesk.App.exe --user-data-dir $dataDir --smoke-mvp-package
+$dataDir = Join-Path $env:TEMP "WidgetDesk-Reset-Test"
+.\artifacts\widgetdesk-mvp\WidgetDesk.App.exe --user-data-dir $dataDir --reset-user-config
 ```
-
-Exit code 0 means the package is functional. The `--user-data-dir` flag ensures your real `%AppData%/WidgetDesk` is not touched.
-
-## Resetting Configuration
-
-```powershell
-WidgetDesk.App.exe --reset-user-config
-```
-
-This deletes `%AppData%/WidgetDesk` and re-seeds defaults from the bundled `defaults/` directory. For safety, the reset command only runs when the target directory name contains "WidgetDesk" or is under the system TEMP directory.
 
 ## Current Data Sources
 
-- **Time**: real system time via `TimeProvider`
-- **Performance**: mock CPU/RAM/network values via `MockPerformanceProvider`
-- **Weather**: mock values via `MockWeatherProvider`
-- **Calendar**: current month grid via `CalendarProvider`
-- **Launcher**: static app list (notepad, calc, explorer)
+- Time: real system time through `TimeProvider`
+- Performance: mock CPU/RAM/network values through `MockPerformanceProvider`
+- Weather: mock values through `MockWeatherProvider`
+- Calendar: local current-month grid
+- Launcher: static app list such as notepad, calc, and explorer
 
-All mock data is generated at runtime. No external API calls are made.
+No external API calls are made in the MVP.
 
-## Verification Checklist
+## Verified Checklist
 
-- [x] `dotnet publish` produces `artifacts/widgetdesk-mvp/WidgetDesk.App.exe`
-- [x] Published app starts without source tree dependencies
-- [x] First launch seeds `%AppData%/WidgetDesk` with defaults
-- [x] User config survives restart (layout, settings, theme)
-- [x] Deleting user config root recreates defaults on next launch
-- [x] Existing smoke commands pass (`--smoke-reload-layout`, `--smoke-manager-crud`)
-- [x] Package smoke command passes (`--smoke-mvp-package`)
-- [x] `--reset-user-config` safely deletes and re-seeds
+- [x] `scripts/publish-mvp.ps1` creates `artifacts/widgetdesk-mvp/WidgetDesk.App.exe`
+- [x] Published app starts without source-tree config dependencies
+- [x] Published package contains `defaults/`
+- [x] Published package does not contain editable top-level `config/`, `themes/`, or `widgets/`
+- [x] First launch seeds user state into `%AppData%/WidgetDesk` or the supplied `--user-data-dir`
+- [x] Existing smoke commands pass: `--smoke-reload-layout`, `--smoke-manager-crud`
+- [x] Package smoke passes: `--smoke-mvp-package`
+- [x] Reset safely deletes and re-seeds the target user state directory
 
-## Non-Goals (Explicitly Out of Scope)
+## Non-Goals
 
-- No installer (zip-style folder is sufficient for MVP)
-- No auto-start UI or scheduled launch
-- No WorkerW / Progman desktop-layer binding
-- No real weather or performance API integration
+- No installer; a zip-style folder is enough for MVP
+- No auto-start UI
+- No WorkerW or Progman desktop-layer binding
+- No real weather API
 - No cloud sync, accounts, or marketplace
 - No theme editor

@@ -19,9 +19,11 @@ WidgetDesk.App
 
 ## Module Responsibilities
 
-**AppHost** owns process-level concerns: startup, shutdown, single instance, tray, autostart, logging, and global exception handling.
+**AppHost** owns process-level concerns: startup, shutdown, single instance, tray, autostart, logging, command-line smoke/reset modes, and global exception handling.
 
-**ConfigStore** owns configuration loading, validation, migration, watching, semantic diffs, hot reload events, debounced writes, backups, and atomic writes.
+**RuntimePaths** resolves the read-only bundled defaults directory and the user-writable data directory. The default user directory is `%AppData%/WidgetDesk`; tests and smoke commands can override it with `--user-data-dir`.
+
+**ConfigStore** owns configuration seeding, loading, validation, migration, watching, semantic diffs, hot reload events, debounced writes, backups, and atomic writes.
 
 **PluginHost** owns capability discovery and registration. It feeds specific registries instead of becoming one giant registry.
 
@@ -57,6 +59,8 @@ Rules:
 
 ```text
 AppHost starts
+  -> RuntimePaths resolves bundled defaults and user data
+  -> ConfigStore seeds missing user files
   -> ConfigStore loads app.toml
   -> ThemeEngine initializes
   -> DataHub initializes
@@ -102,6 +106,7 @@ The first deep-module targets are:
 - `WindowManager`: one interface for many Win32 and WPF window behaviors.
 - `DataHub`: one subscription interface for provider lifecycle, caching, refresh, and fan-out.
 - `ConfigStore`: one semantic config interface for files, validation, hot reload, and writes.
+- `RuntimePaths`: one path policy for packaged defaults and user-writable state.
 - `ThemeEngine`: one theme interface for WPF and Web outputs.
 - `WebBridge`: one controlled message interface between Web Widget JS and runtime capabilities.
 

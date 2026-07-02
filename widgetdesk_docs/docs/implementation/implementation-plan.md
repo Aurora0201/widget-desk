@@ -176,6 +176,8 @@ Acceptance:
 
 Goal: turn the developer-runnable runtime into a clean MVP artifact that can be launched and verified outside the source tree.
 
+Status: initial implementation complete. The package is produced by `scripts/publish-mvp.ps1`, contains read-only `defaults/`, and writes user state to `%AppData%/WidgetDesk` unless `--user-data-dir` is provided.
+
 Build:
 
 - `dotnet publish` output under `artifacts/widgetdesk-mvp/`
@@ -193,6 +195,24 @@ Acceptance:
 - manager add, remove, enable, layout, and settings flows work in the published app
 - invalid `layout.json` does not crash the packaged app and preserves the last valid running state
 - the MVP docs clearly state current mock data and non-goals
+
+## Stage 9: MVP Validation And Polish
+
+Goal: validate the published package as a daily-use MVP before expanding product scope.
+
+Build:
+
+- manual packaged-app checklist for tray, manager, edit/display, drag persistence, reset, and exit
+- crash-log and validation-report review after package smoke tests
+- visual pass for default widget placement and manager usability
+- known-limits list for mock weather/performance, no installer, no WorkerW, no auto-start UI
+
+Acceptance:
+
+- the published package can be used for a full day without writing into the publish directory
+- reset and first-run seeding are understandable from docs
+- the manager can safely add, remove, disable, edit layout, and edit settings
+- package smoke and manual checklist results are recorded before any new feature work
 
 ## Later
 

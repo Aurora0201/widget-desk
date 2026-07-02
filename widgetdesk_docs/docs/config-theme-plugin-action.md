@@ -8,21 +8,24 @@ Use multiple configuration files by responsibility instead of one large `config.
 
 ```text
 %AppData%/WidgetDesk/
-  app.toml
-  layout.json
-  plugins.json
-  theme-overrides.json
-  widgets/
-    clock-main.json
-    weather-main.json
-    performance-main.json
+  config/
+    app.toml
+    layout.json
+    plugins.json
+    widgets/
+      clock-main.json
+      weather-main.json
+      performance-main.json
   themes/
-  cache/
-  logs/
-  backups/
+    macos-glass.json
+    minimal-solid.json
+  widgets/
+    weather-card/
+      widget.json
+      dist/index.html
 ```
 
-Development can use a repository-local `config/` directory.
+Published builds seed this user directory from read-only bundled defaults in `artifacts/widgetdesk-mvp/defaults/`. Development and smoke tests can override the user directory with `--user-data-dir <path>`.
 
 ## File Roles
 
@@ -33,6 +36,8 @@ Development can use a repository-local `config/` directory.
 `widgets/*.json` stores per-instance business settings and theme overrides.
 
 `plugins.json` stores plugin enablement and plugin-specific state.
+
+Packaged output should not contain editable top-level `config/`, `themes/`, or `widgets/` directories. Those are user state and belong under `%AppData%/WidgetDesk`; packaged defaults belong under `defaults/`.
 
 ## Hot Reload
 

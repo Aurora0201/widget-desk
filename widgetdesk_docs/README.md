@@ -2,16 +2,16 @@
 
 WidgetDesk is a Windows native multi-window widget runtime. Each widget is a real WPF window; WPF and Win32 interop own window behavior; WPF or WebView2 render the widget content; DataHub, ThemeEngine, ConfigStore, PluginHost, and ActionService provide the shared runtime.
 
-This folder is the normalized planning set. The original discussion notes are preserved under `archive/original-discussion/`.
+This folder is the normalized planning set. The original discussion notes are preserved once under `archive/original-discussion/`.
 
 ## Current Focus
 
-The runtime architecture slices have initial implementations. The next milestone is to turn the developer-runnable prototype into an MVP runtime package:
+The runtime architecture slices and MVP runtime package have initial implementations. The current milestone is MVP validation and polish:
 
-- publish a clean Windows build under `artifacts/widgetdesk-mvp/`
-- move user-writable configuration out of the build output directory
-- verify the packaged app by running it outside the source tree
-- document how to run, reset, and inspect the MVP
+- publish with `scripts/publish-mvp.ps1` into `artifacts/widgetdesk-mvp/`
+- run user-writable configuration from `%AppData%/WidgetDesk`, or `--user-data-dir` during smoke tests
+- keep packaged defaults read-only under `defaults/`
+- validate daily-use flows from the published package before adding new widget features
 
 ## Start Here
 
@@ -36,3 +36,4 @@ The runtime architecture slices have initial implementations. The next milestone
 - Add ADRs only for decisions that are hard to reverse, surprising without context, and based on a real trade-off.
 - Prefer vertical slices in implementation docs: each slice should be demoable or verifiable on its own.
 - Preserve the product boundary: first prove the multi-window runtime, then expand renderer, data, theme, and plugin capability.
+- Keep only one copy of historical raw discussion notes under `archive/original-discussion/`.

@@ -179,6 +179,7 @@ This issue should not add new widget features. It should harden the app boundary
 
 - [x] `dotnet publish` produces a runnable package under `artifacts/widgetdesk-mvp/`.
 - [x] The published app starts without depending on `src/WidgetDesk.App/config`, `src/WidgetDesk.App/themes`, or source-tree widget assets.
+- [x] The published package contains `defaults/` and does not contain editable top-level `config/`, `themes`, or `widgets` directories.
 - [x] User-writable config is stored outside the publish directory, at `%AppData%/WidgetDesk`.
 - [x] First launch seeds default `app.toml`, `layout.json`, widget settings, themes, and bundled web widget assets into the user config root.
 - [x] User layout, widget settings, and theme choice survive restart.
