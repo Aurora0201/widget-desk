@@ -66,7 +66,7 @@ public sealed class ManagerWindow : Window
         commands.Children.Add(MakeButton("Glass theme", () => _host.SwitchThemeAsync("macos-glass")));
         commands.Children.Add(MakeButton("Solid theme", () => _host.SwitchThemeAsync("minimal-solid")));
         commands.Children.Add(MakeButton("Open config", () => { _host.OpenConfigFolder(); return Task.CompletedTask; }));
-        commands.Children.Add(MakeButton("Refresh", () => RefreshAsync()));
+        commands.Children.Add(MakeButton("Refresh", () => RefreshWidgetList()));
         topBar.Children.Add(commands);
 
         var addPanel = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
@@ -88,8 +88,34 @@ public sealed class ManagerWindow : Window
         _addRenderer.Margin = new Thickness(0, 0, 6, 6);
         addPanel.Children.Add(_addRenderer);
 
-        var addBtn = MakeButton("Add", () => _host.AddWidgetInstanceAsync((string)_addType.SelectedItem, (string)_addRenderer.SelectedItem));
-        addBtn.Margin = new Thickness(0, 0, 0, 6);
+        var addBtn = new Button
+        {
+            Content = "Add",
+            Margin = new Thickness(0, 0, 0, 6),
+            Padding = new Thickness(12, 7, 12, 7),
+            MinWidth = 80
+        };
+        addBtn.Click += async (_, _) =>
+        {
+            try
+            {
+                addBtn.IsEnabled = false;
+                var widgetType = (string)_addType.SelectedItem;
+                var renderer = (string)_addRenderer.SelectedItem;
+                var previewId = GenerateUniqueInstanceId(widgetType);
+                var instanceId = await _host.AddWidgetInstanceAsync(widgetType, renderer);
+                SetStatus($"Added '{instanceId}'.");
+                await RefreshWidgetList(instanceId);
+            }
+            catch (Exception ex)
+            {
+                ShowManagerError("Add failed", ex);
+            }
+            finally
+            {
+                addBtn.IsEnabled = true;
+            }
+        };
         addPanel.Children.Add(addBtn);
         topBar.Children.Add(addPanel);
 
@@ -189,13 +215,12 @@ public sealed class ManagerWindow : Window
                 var h = double.TryParse(_editH.Text, out var hv) ? hv : 180;
                 var mode = (string)_editMode.SelectedItem;
                 await _host.UpdateWidgetLayoutAsync(_selectedInstanceId, new WidgetBounds { X = x, Y = y, Width = w, Height = h }, mode, _editLocked.IsChecked == true);
-                await RefreshAsync();
                 SetStatus("Layout applied.");
+                await RefreshWidgetList(_selectedInstanceId);
             }
             catch (Exception ex)
             {
-                await AppCrashLog.WriteAsync(ex);
-                SetStatus($"Command failed: {ex.Message}");
+                ShowManagerError("Layout apply failed", ex);
             }
             finally
             {
@@ -211,8 +236,8 @@ public sealed class ManagerWindow : Window
                 if (_selectedInstanceId is null) return;
                 var settings = JsonObject.FromJson(_editSettings.Text);
                 await _host.UpdateWidgetSettingsAsync(_selectedInstanceId, settings);
-                await RefreshAsync();
                 SetStatus("Settings applied.");
+                await RefreshWidgetList(_selectedInstanceId);
             }
             catch (JsonException ex)
             {
@@ -220,8 +245,7 @@ public sealed class ManagerWindow : Window
             }
             catch (Exception ex)
             {
-                await AppCrashLog.WriteAsync(ex);
-                SetStatus($"Command failed: {ex.Message}");
+                ShowManagerError("Settings apply failed", ex);
             }
             finally
             {
@@ -235,15 +259,15 @@ public sealed class ManagerWindow : Window
             {
                 _deleteBtn.IsEnabled = false;
                 if (_selectedInstanceId is null) return;
-                await _host.RemoveWidgetInstanceAsync(_selectedInstanceId);
+                var deletedId = _selectedInstanceId;
+                await _host.RemoveWidgetInstanceAsync(deletedId);
                 _selectedInstanceId = null;
-                await RefreshAsync();
-                SetStatus("Widget deleted.");
+                SetStatus($"Deleted '{deletedId}'.");
+                await RefreshWidgetList(null);
             }
             catch (Exception ex)
             {
-                await AppCrashLog.WriteAsync(ex);
-                SetStatus($"Command failed: {ex.Message}");
+                ShowManagerError("Delete failed", ex);
             }
             finally
             {
@@ -251,7 +275,7 @@ public sealed class ManagerWindow : Window
             }
         };
 
-        Loaded += async (_, _) => await RefreshAsync();
+        Loaded += async (_, _) => await RefreshWidgetList();
     }
 
     private void OnGridSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -266,6 +290,71 @@ public sealed class ManagerWindow : Window
             _selectedInstanceId = null;
             ClearEditForm();
         }
+    }
+
+    /// <summary>Generates a unique instance ID for the given widget type by examining the current layout.</summary>
+    private string GenerateUniqueInstanceId(string widgetType)
+    {
+        return _host.GenerateUniqueInstanceId(widgetType);
+    }
+
+    /// <summary>Refreshes the widget list and attempts to select the preferred instance (or clears if it no longer exists).</summary>
+    private async Task RefreshWidgetList(string? preferredInstanceId = null)
+    {
+        try
+        {
+            var items = _host.GetLayoutItems();
+            _grid.ItemsSource = null;
+            _grid.ItemsSource = items;
+
+            var widgets = string.Join(Environment.NewLine, _host.CurrentWidgets.Select(w =>
+                $"  {w.InstanceId} | {w.WidgetType} | {w.Renderer} | {w.Bounds.X:0},{w.Bounds.Y:0} {w.Bounds.Width:0}x{w.Bounds.Height:0} | {w.InteractionMode}"));
+            _statusLine.Text = $"""
+Runtime: edit={_host.IsEditMode}  theme={_host.CurrentThemeId}
+Widgets ({_host.CurrentWidgets.Count} running):
+{widgets}
+""";
+            SelectInstanceOrClear(preferredInstanceId);
+        }
+        catch (Exception ex)
+        {
+            ShowManagerError("Refresh failed", ex);
+        }
+    }
+
+    /// <summary>Attempts to select the given instance in the grid, or clears selection if the instance no longer exists.</summary>
+    private void SelectInstanceOrClear(string? preferredInstanceId)
+    {
+        if (preferredInstanceId is not null)
+        {
+            var match = _grid.Items.OfType<LayoutWidgetItem>().FirstOrDefault(i => i.InstanceId == preferredInstanceId);
+            if (match is not null)
+            {
+                _grid.SelectedItem = match;
+                _selectedInstanceId = match.InstanceId;
+                PopulateEditForm(match);
+                return;
+            }
+        }
+
+        // preferred ID not found or not provided; clear selection.
+        _selectedInstanceId = null;
+        _grid.SelectedItem = null;
+        ClearEditForm();
+    }
+
+    /// <summary>Shows an error in the status area. Does not throw or crash.</summary>
+    private void ShowManagerError(string message, Exception? exception = null)
+    {
+        var text = $"Error: {message}";
+        if (exception is not null)
+        {
+            text += $" ¡ª {exception.GetType().Name}: {exception.Message}";
+            // Log to crash file for diagnostics, but do not crash the window.
+            _ = AppCrashLog.WriteAsync(exception);
+        }
+
+        SetStatus(text);
     }
 
     private void PopulateEditForm(LayoutWidgetItem item)
@@ -316,12 +405,12 @@ public sealed class ManagerWindow : Window
             {
                 button.IsEnabled = false;
                 await action();
-                await RefreshAsync();
+                SetStatus($"'{text}' completed.");
+                await RefreshWidgetList(_selectedInstanceId);
             }
             catch (Exception ex)
             {
-                await AppCrashLog.WriteAsync(ex);
-                SetStatus($"Command failed:\n{ex.Message}");
+                ShowManagerError($"Command '{text}' failed", ex);
             }
             finally
             {
@@ -329,45 +418,6 @@ public sealed class ManagerWindow : Window
             }
         };
         return button;
-    }
-
-    private async Task RefreshAsync()
-    {
-        try
-        {
-            var items = _host.GetLayoutItems();
-            _grid.ItemsSource = null;
-            _grid.ItemsSource = items;
-
-            var reportPath = await _host.WriteValidationReportAsync();
-            var report = File.Exists(reportPath) ? await File.ReadAllTextAsync(reportPath) : "Validation report not found.";
-            var widgets = string.Join(Environment.NewLine, _host.CurrentWidgets.Select(w =>
-                $"  {w.InstanceId} | {w.WidgetType} | {w.Renderer} | {w.Bounds.X:0},{w.Bounds.Y:0} {w.Bounds.Width:0}x{w.Bounds.Height:0} | {w.InteractionMode}"));
-            _statusLine.Text = $"""
-Runtime: edit={_host.IsEditMode}  theme={_host.CurrentThemeId}
-Widgets ({_host.CurrentWidgets.Count} running):
-{widgets}
-""";
-
-            if (_selectedInstanceId is not null)
-            {
-                var match = items.FirstOrDefault(i => i.InstanceId == _selectedInstanceId);
-                if (match is not null)
-                {
-                    PopulateEditForm(match);
-                }
-                else
-                {
-                    _selectedInstanceId = null;
-                    ClearEditForm();
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            await AppCrashLog.WriteAsync(ex);
-            _statusLine.Text = $"Refresh failed: {ex.Message}";
-        }
     }
 
     private void SetStatus(string message)

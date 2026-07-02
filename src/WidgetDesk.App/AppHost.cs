@@ -171,6 +171,12 @@ public sealed class AppHost : IDisposable
         return _configStore?.GetWidgetSettings(instanceId) ?? new JsonObject();
     }
 
+    public string GenerateUniqueInstanceId(string widgetType)
+    {
+        var prefix = widgetType.Replace("core.", "");
+        return _configStore?.GenerateUniqueInstanceId(prefix) ?? "{prefix}-1";
+    }
+
     public async Task SetWidgetEnabledAsync(string instanceId, bool enabled)
     {
         if (_configStore is null || _runtime is null)
@@ -182,15 +188,16 @@ public sealed class AppHost : IDisposable
         await _runtime.ReloadLayoutAsync();
     }
 
-    public async Task AddWidgetInstanceAsync(string widgetType, string renderer)
+    public async Task<string> AddWidgetInstanceAsync(string widgetType, string renderer)
     {
         if (_configStore is null || _runtime is null)
         {
-            return;
+            return string.Empty;
         }
 
-        _configStore.AddWidgetInstance(widgetType, renderer);
+        var instanceId = _configStore.AddWidgetInstance(widgetType, renderer);
         await _runtime.ReloadLayoutAsync();
+        return instanceId;
     }
 
     public async Task RemoveWidgetInstanceAsync(string instanceId)

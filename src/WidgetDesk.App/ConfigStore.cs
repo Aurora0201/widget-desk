@@ -602,27 +602,30 @@ max_web_widgets = 5
         File.Delete(temp);
     }
 
-    private int GetNextCounter(string prefix)
+    /// <summary>Generates a unique instance ID for the given prefix by scanning existing layout items.</summary>
+    internal string GenerateUniqueInstanceId(string prefix)
     {
-        if (!_counters.TryGetValue(prefix, out var counter))
+        var maxSuffix = 0;
+        foreach (var item in _layout.Widgets)
         {
-            var maxSuffix = 0;
-            foreach (var item in _layout.Widgets)
+            if (item.InstanceId.StartsWith(prefix + "-", StringComparison.OrdinalIgnoreCase))
             {
-                if (item.InstanceId.StartsWith(prefix + "-", StringComparison.OrdinalIgnoreCase))
+                var suffix = item.InstanceId[(prefix.Length + 1)..];
+                if (int.TryParse(suffix, out var num) && num > maxSuffix)
                 {
-                    var suffix = item.InstanceId[(prefix.Length + 1)..];
-                    if (int.TryParse(suffix, out var num) && num > maxSuffix)
-                    {
-                        maxSuffix = num;
-                    }
+                    maxSuffix = num;
                 }
             }
-            counter = maxSuffix + 1;
         }
 
-        _counters[prefix] = counter + 1;
-        return counter;
+        var candidate = $"{prefix}-{maxSuffix + 1}";
+        // Defense-in-depth: ensure the generated ID does not already exist in layout.
+        if (_layout.Widgets.Any(w => string.Equals(w.InstanceId, candidate, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException($"Generated instance ID '{candidate}' already exists in layout.");
+        }
+
+        return candidate;
     }
 
     private static WidgetBounds GetDefaultBounds(string widgetType)
@@ -689,8 +692,7 @@ max_web_widgets = 5
     public string AddWidgetInstance(string widgetType, string renderer)
     {
         var prefix = widgetType.Replace("core.", "");
-        var counter = GetNextCounter(prefix);
-        var instanceId = $"{prefix}-{counter}";
+        var instanceId = GenerateUniqueInstanceId(prefix);
 
         if (string.IsNullOrWhiteSpace(renderer))
         {

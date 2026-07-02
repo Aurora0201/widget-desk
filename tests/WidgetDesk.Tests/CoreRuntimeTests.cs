@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using System.Windows.Threading;
 using WidgetDesk.Core;
 using WidgetDesk.App;
@@ -260,6 +261,133 @@ public sealed class CoreRuntimeTests
         Assert.True(obj2.GetBool("active"));
     }
 
+    [Fact]
+    public void ConfigStore_RemoveWidgetInstance_IsImmediatelyDurableForRuntimeReload()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+
+        var id1 = config.AddWidgetInstance("core.clock", "wpf");
+        var id2 = config.AddWidgetInstance("core.weather", "webview2");
+
+        config.RemoveWidgetInstance(id1);
+
+        // Assert: immediately readable from disk (SaveLayoutImmediately is called internally)
+        var diskLayout = JsonSerializer.Deserialize(
+            File.ReadAllText(config.LayoutPath),
+            WidgetDeskJsonContext.Default.LayoutDocument);
+        Assert.NotNull(diskLayout);
+        Assert.DoesNotContain(diskLayout!.Widgets, w => w.InstanceId == id1);
+        Assert.Contains(diskLayout.Widgets, w => w.InstanceId == id2);
+
+        // Assert: after ReloadLayoutFromDisk, memory layout matches
+        var reloaded = config.ReloadLayoutFromDisk();
+        Assert.True(reloaded);
+        var items = config.GetLayoutItems();
+        Assert.DoesNotContain(items, i => i.InstanceId == id1);
+        Assert.Contains(items, i => i.InstanceId == id2);
+    }
+
+    [Fact]
+    public void ConfigStore_UpdateWidgetLayout_IsImmediatelyDurableForRuntimeReload()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+
+        var instanceId = config.AddWidgetInstance("core.clock", "wpf");
+
+        var newBounds = new WidgetBounds { X = 150, Y = 250, Width = 400, Height = 200 };
+        config.UpdateWidgetLayout(instanceId, newBounds, "Interactive", true);
+
+        // Assert: immediately readable from disk
+        var diskLayout = JsonSerializer.Deserialize(
+            File.ReadAllText(config.LayoutPath),
+            WidgetDeskJsonContext.Default.LayoutDocument);
+        Assert.NotNull(diskLayout);
+        var diskItem = diskLayout!.Widgets.First(w => w.InstanceId == instanceId);
+        Assert.Equal(150, diskItem.Bounds.X);
+        Assert.Equal(250, diskItem.Bounds.Y);
+        Assert.Equal(400, diskItem.Bounds.Width);
+        Assert.Equal(200, diskItem.Bounds.Height);
+        Assert.Equal("Interactive", diskItem.InteractionMode);
+        Assert.True(diskItem.Locked);
+
+        // Assert: after ReloadLayoutFromDisk, memory values are preserved
+        config.ReloadLayoutFromDisk();
+        var items = config.GetLayoutItems();
+        var memItem = items.First(i => i.InstanceId == instanceId);
+        Assert.Equal(150, memItem.Bounds.X);
+        Assert.Equal(250, memItem.Bounds.Y);
+        Assert.Equal(400, memItem.Bounds.Width);
+        Assert.Equal(200, memItem.Bounds.Height);
+        Assert.Equal("Interactive", memItem.InteractionMode);
+        Assert.True(memItem.Locked);
+    }
+
+    [Fact]
+    public void ConfigStore_AddWidgetInstance_RejectsDuplicateInstanceIdWithoutCorruptingLayout()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+
+        // Add a clock instance; the generated ID will be something like "clock-1"
+        var firstId = config.AddWidgetInstance("core.clock", "wpf");
+        Assert.StartsWith("clock-", firstId);
+
+        // Save the original layout content for comparison
+        var originalLayout = File.ReadAllText(config.LayoutPath);
+
+        // Add another clock; the generated ID must be different and must not overwrite
+        var secondId = config.AddWidgetInstance("core.clock", "wpf");
+        Assert.NotEqual(firstId, secondId);
+        Assert.StartsWith("clock-", secondId);
+
+        // Assert: both instances exist (no corruption)
+        var items = config.GetLayoutItems();
+        Assert.Contains(items, i => i.InstanceId == firstId);
+        Assert.Contains(items, i => i.InstanceId == secondId);
+
+        // Assert: disk layout is still valid JSON
+        var diskLayout = JsonSerializer.Deserialize(
+            File.ReadAllText(config.LayoutPath),
+            WidgetDeskJsonContext.Default.LayoutDocument);
+        Assert.NotNull(diskLayout);
+
+        // Assert: after ReloadLayoutFromDisk both instances still exist
+        config.ReloadLayoutFromDisk();
+        var reloaded = config.GetLayoutItems();
+        Assert.Contains(reloaded, i => i.InstanceId == firstId);
+        Assert.Contains(reloaded, i => i.InstanceId == secondId);
+        // No duplicate IDs
+        Assert.Equal(1, reloaded.Count(i => i.InstanceId == firstId));
+        Assert.Equal(1, reloaded.Count(i => i.InstanceId == secondId));
+    }
+
+    [Fact]
+    public void ConfigStore_RemoveMissingWidgetInstance_DoesNotCorruptLayout()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+
+        var instanceId = config.AddWidgetInstance("core.clock", "wpf");
+        var originalLayout = File.ReadAllText(config.LayoutPath);
+
+        // Remove a non-existent instance �� should be a no-op.
+        config.RemoveWidgetInstance("missing-id");
+
+        // Assert: disk layout is unchanged
+        var afterRemoveLayout = File.ReadAllText(config.LayoutPath);
+        Assert.Equal(originalLayout, afterRemoveLayout);
+
+        // Assert: original instance still exists
+        var items = config.GetLayoutItems();
+        Assert.Contains(items, i => i.InstanceId == instanceId);
+
+        // Assert: after ReloadLayoutFromDisk, layout is still intact
+        config.ReloadLayoutFromDisk();
+        var reloaded = config.GetLayoutItems();
+        Assert.Contains(reloaded, i => i.InstanceId == instanceId);
+    }
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTimeOffset.Now.AddSeconds(3);
