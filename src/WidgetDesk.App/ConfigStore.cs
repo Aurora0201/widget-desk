@@ -303,6 +303,12 @@ public sealed class ConfigStore : IDisposable
         _saveTimer.Start();
     }
 
+    private void SaveLayoutImmediately()
+    {
+        _saveTimer.Stop();
+        SaveLayoutNow();
+    }
+
     private void SaveLayoutNow()
     {
         _suppressWatcher = true;
@@ -677,7 +683,7 @@ max_web_widgets = 5
         }
 
         item.Enabled = enabled;
-        ScheduleLayoutSave();
+        SaveLayoutImmediately();
     }
 
     public string AddWidgetInstance(string widgetType, string renderer)
@@ -719,7 +725,7 @@ max_web_widgets = 5
         var json = JsonSerializer.Serialize(document, WidgetDeskJsonContext.Default.WidgetSettingsDocument);
         AtomicWrite(settingsPath, json);
 
-        ScheduleLayoutSave();
+        SaveLayoutImmediately();
         return instanceId;
     }
 
@@ -733,7 +739,7 @@ max_web_widgets = 5
             File.Delete(settingsPath);
         }
 
-        ScheduleLayoutSave();
+        SaveLayoutImmediately();
     }
 
     public void UpdateWidgetLayout(string instanceId, WidgetBounds bounds, string interactionMode, bool locked)
@@ -747,7 +753,7 @@ max_web_widgets = 5
         item.Bounds = bounds;
         item.InteractionMode = interactionMode;
         item.Locked = locked;
-        ScheduleLayoutSave();
+        SaveLayoutImmediately();
     }
 
     public void UpdateWidgetSettings(string instanceId, JsonObject settings)

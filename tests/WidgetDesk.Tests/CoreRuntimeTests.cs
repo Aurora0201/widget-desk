@@ -179,6 +179,19 @@ public sealed class CoreRuntimeTests
     }
 
     [Fact]
+    public void ConfigStore_AddWidgetInstance_IsImmediatelyDurableForRuntimeReload()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+
+        var instanceId = config.AddWidgetInstance("core.clock", "wpf");
+        var reloaded = config.ReloadLayoutFromDisk();
+
+        Assert.True(reloaded);
+        Assert.Contains(config.GetLayoutItems(), item => item.InstanceId == instanceId);
+    }
+
+    [Fact]
     public void ConfigStore_SetWidgetEnabled_UpdatesLayout()
     {
         using var temp = new TempWorkspace();
@@ -189,6 +202,20 @@ public sealed class CoreRuntimeTests
 
         var items = config.GetLayoutItems();
         var item = items.First(i => i.InstanceId == instanceId);
+        Assert.False(item.Enabled);
+    }
+
+    [Fact]
+    public void ConfigStore_SetWidgetEnabled_IsImmediatelyDurableForRuntimeReload()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+
+        var instanceId = config.AddWidgetInstance("core.clock", "wpf");
+        config.SetWidgetEnabled(instanceId, false);
+        config.ReloadLayoutFromDisk();
+
+        var item = config.GetLayoutItems().First(i => i.InstanceId == instanceId);
         Assert.False(item.Enabled);
     }
 
