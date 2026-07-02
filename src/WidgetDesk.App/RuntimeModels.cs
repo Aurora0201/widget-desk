@@ -1,3 +1,5 @@
+using System.IO;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows;
@@ -191,5 +193,101 @@ public sealed class JsonObject : Dictionary<string, object?>
             JsonElement element when element.ValueKind == JsonValueKind.Number => element.GetInt32(),
             _ => int.TryParse(value.ToString(), out var parsed) ? parsed : fallback
         };
+    }
+
+    public static JsonObject FromJson(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return FromElement(doc.RootElement);
+    }
+
+    public string ToPrettyJson()
+    {
+        using var stream = new MemoryStream();
+        using var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
+        WriteObject(writer, this);
+        writer.Flush();
+        return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    private static JsonObject FromElement(JsonElement element)
+    {
+        var obj = new JsonObject();
+        foreach (var prop in element.EnumerateObject())
+        {
+            obj[prop.Name] = FromJsonValue(prop.Value);
+        }
+        return obj;
+    }
+
+    private static object? FromJsonValue(JsonElement element)
+    {
+        return element.ValueKind switch
+        {
+            JsonValueKind.String => element.GetString(),
+            JsonValueKind.Number => element.TryGetInt32(out var i) ? i : element.GetDouble(),
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            JsonValueKind.Null => null,
+            JsonValueKind.Object => FromElement(element),
+            JsonValueKind.Array => element.EnumerateArray().Select(FromJsonValue).ToList(),
+            _ => element.ToString()
+        };
+    }
+
+    private static void WriteObject(Utf8JsonWriter writer, JsonObject obj)
+    {
+        writer.WriteStartObject();
+        foreach (var (key, value) in obj)
+        {
+            writer.WritePropertyName(key);
+            WriteValue(writer, value);
+        }
+        writer.WriteEndObject();
+    }
+
+    private static void WriteValue(Utf8JsonWriter writer, object? value)
+    {
+        switch (value)
+        {
+            case null:
+                writer.WriteNullValue();
+                break;
+            case string s:
+                writer.WriteStringValue(s);
+                break;
+            case bool b:
+                writer.WriteBooleanValue(b);
+                break;
+            case int i:
+                writer.WriteNumberValue(i);
+                break;
+            case long l:
+                writer.WriteNumberValue(l);
+                break;
+            case double d:
+                writer.WriteNumberValue(d);
+                break;
+            case decimal m:
+                writer.WriteNumberValue(m);
+                break;
+            case JsonElement je:
+                je.WriteTo(writer);
+                break;
+            case JsonObject jo:
+                WriteObject(writer, jo);
+                break;
+            case System.Collections.IList list:
+                writer.WriteStartArray();
+                foreach (var item in list)
+                {
+                    WriteValue(writer, item);
+                }
+                writer.WriteEndArray();
+                break;
+            default:
+                writer.WriteStringValue(value.ToString());
+                break;
+        }
     }
 }

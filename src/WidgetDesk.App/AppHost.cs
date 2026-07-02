@@ -161,6 +161,71 @@ public sealed class AppHost : IDisposable
         return reportPath;
     }
 
+    public IReadOnlyList<LayoutWidgetItem> GetLayoutItems()
+    {
+        return _configStore?.GetLayoutItems() ?? [];
+    }
+
+    public JsonObject GetWidgetSettings(string instanceId)
+    {
+        return _configStore?.GetWidgetSettings(instanceId) ?? new JsonObject();
+    }
+
+    public async Task SetWidgetEnabledAsync(string instanceId, bool enabled)
+    {
+        if (_configStore is null || _runtime is null)
+        {
+            return;
+        }
+
+        _configStore.SetWidgetEnabled(instanceId, enabled);
+        await _runtime.ReloadLayoutAsync();
+    }
+
+    public async Task AddWidgetInstanceAsync(string widgetType, string renderer)
+    {
+        if (_configStore is null || _runtime is null)
+        {
+            return;
+        }
+
+        _configStore.AddWidgetInstance(widgetType, renderer);
+        await _runtime.ReloadLayoutAsync();
+    }
+
+    public async Task RemoveWidgetInstanceAsync(string instanceId)
+    {
+        if (_configStore is null || _runtime is null)
+        {
+            return;
+        }
+
+        _configStore.RemoveWidgetInstance(instanceId);
+        await _runtime.ReloadLayoutAsync();
+    }
+
+    public async Task UpdateWidgetLayoutAsync(string instanceId, WidgetBounds bounds, string interactionMode, bool locked)
+    {
+        if (_configStore is null || _runtime is null)
+        {
+            return;
+        }
+
+        _configStore.UpdateWidgetLayout(instanceId, bounds, interactionMode, locked);
+        await _runtime.ReloadLayoutAsync();
+    }
+
+    public async Task UpdateWidgetSettingsAsync(string instanceId, JsonObject settings)
+    {
+        if (_configStore is null || _runtime is null)
+        {
+            return;
+        }
+
+        _configStore.UpdateWidgetSettings(instanceId, settings);
+        await _runtime.UpdateSettingsAsync(instanceId, settings);
+    }
+
     public void Dispose()
     {
         if (_disposed)

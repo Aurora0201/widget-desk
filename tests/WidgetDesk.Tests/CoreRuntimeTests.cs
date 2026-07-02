@@ -155,6 +155,84 @@ public sealed class CoreRuntimeTests
         Assert.Equal(before.Select(widget => widget.InstanceId), after.Select(widget => widget.InstanceId));
     }
 
+    [Fact]
+    public void ConfigStore_AddWidgetInstance_WritesLayoutAndSettings()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+        var host = new PluginHost();
+        host.RegisterBuiltIns(config);
+
+        var instanceId = config.AddWidgetInstance("core.clock", "wpf");
+
+        Assert.NotNull(instanceId);
+        Assert.StartsWith("clock-", instanceId);
+
+        var items = config.GetLayoutItems();
+        Assert.Contains(items, item => item.InstanceId == instanceId);
+
+        var settingsPath = System.IO.Path.Combine(config.WidgetsDirectory, $"{instanceId}.json");
+        Assert.True(File.Exists(settingsPath));
+
+        var settings = config.GetWidgetSettings(instanceId);
+        Assert.True(settings.GetBool("showSeconds"));
+    }
+
+    [Fact]
+    public void ConfigStore_SetWidgetEnabled_UpdatesLayout()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+
+        var instanceId = config.AddWidgetInstance("core.clock", "wpf");
+        config.SetWidgetEnabled(instanceId, false);
+
+        var items = config.GetLayoutItems();
+        var item = items.First(i => i.InstanceId == instanceId);
+        Assert.False(item.Enabled);
+    }
+
+    [Fact]
+    public void ConfigStore_RemoveWidgetInstance_RemovesLayoutAndSettings()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+
+        var instanceId = config.AddWidgetInstance("core.clock", "wpf");
+        var settingsPath = System.IO.Path.Combine(config.WidgetsDirectory, $"{instanceId}.json");
+
+        config.RemoveWidgetInstance(instanceId);
+
+        Assert.DoesNotContain(config.GetLayoutItems(), item => item.InstanceId == instanceId);
+        Assert.False(File.Exists(settingsPath));
+    }
+
+    [Fact]
+    public void ConfigStore_UpdateWidgetSettings_WritesSettingsFile()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+
+        var instanceId = config.AddWidgetInstance("core.clock", "wpf");
+        config.UpdateWidgetSettings(instanceId, new JsonObject { ["showSeconds"] = false });
+
+        var settings = config.GetWidgetSettings(instanceId);
+        Assert.False(settings.GetBool("showSeconds", true));
+    }
+
+    [Fact]
+    public void JsonObject_RoundTripsSimpleJson()
+    {
+        var json = """{"name":"test","count":42,"active":true}""";
+        var obj = JsonObject.FromJson(json);
+        var pretty = obj.ToPrettyJson();
+        var obj2 = JsonObject.FromJson(pretty);
+
+        Assert.Equal("test", obj2.GetString("name"));
+        Assert.Equal(42, obj2.GetInt("count"));
+        Assert.True(obj2.GetBool("active"));
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTimeOffset.Now.AddSeconds(3);

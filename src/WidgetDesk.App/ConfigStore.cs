@@ -17,6 +17,7 @@ public sealed class ConfigStore : IDisposable
     private readonly Dictionary<string, DispatcherTimer> _reloadTimers = new(StringComparer.OrdinalIgnoreCase);
     private bool _suppressWatcher;
     private LayoutDocument _layout = new();
+    private readonly Dictionary<string, int> _counters = new(StringComparer.OrdinalIgnoreCase);
 
     public ConfigStore(string baseDirectory, Dispatcher dispatcher)
     {
@@ -593,6 +594,205 @@ max_web_widgets = 5
         File.WriteAllText(temp, content, Encoding.UTF8);
         File.Copy(temp, path, true);
         File.Delete(temp);
+    }
+
+    private int GetNextCounter(string prefix)
+    {
+        if (!_counters.TryGetValue(prefix, out var counter))
+        {
+            var maxSuffix = 0;
+            foreach (var item in _layout.Widgets)
+            {
+                if (item.InstanceId.StartsWith(prefix + "-", StringComparison.OrdinalIgnoreCase))
+                {
+                    var suffix = item.InstanceId[(prefix.Length + 1)..];
+                    if (int.TryParse(suffix, out var num) && num > maxSuffix)
+                    {
+                        maxSuffix = num;
+                    }
+                }
+            }
+            counter = maxSuffix + 1;
+        }
+
+        _counters[prefix] = counter + 1;
+        return counter;
+    }
+
+    private static WidgetBounds GetDefaultBounds(string widgetType)
+    {
+        return widgetType switch
+        {
+            "core.clock" => new WidgetBounds { X = 120, Y = 120, Width = 320, Height = 150 },
+            "core.performance" => new WidgetBounds { X = 120, Y = 120, Width = 280, Height = 180 },
+            "core.launcher" => new WidgetBounds { X = 120, Y = 120, Width = 320, Height = 120 },
+            "core.weather" => new WidgetBounds { X = 120, Y = 120, Width = 360, Height = 220 },
+            "core.calendar" => new WidgetBounds { X = 120, Y = 120, Width = 360, Height = 340 },
+            _ => new WidgetBounds { X = 120, Y = 120, Width = 320, Height = 180 }
+        };
+    }
+
+    private static string GetDefaultRenderer(string widgetType)
+    {
+        return widgetType switch
+        {
+            "core.weather" => "webview2",
+            _ => "wpf"
+        };
+    }
+
+    private static string GetDefaultInteractionMode(string widgetType)
+    {
+        return widgetType switch
+        {
+            "core.launcher" or "core.calendar" => "Interactive",
+            _ => "Passive"
+        };
+    }
+
+    private static JsonObject GetDefaultSettings(string widgetType)
+    {
+        return widgetType switch
+        {
+            "core.clock" => new JsonObject { ["showSeconds"] = true },
+            "core.weather" => new JsonObject { ["location"] = "Shanghai", ["unit"] = "metric" },
+            "core.performance" => new JsonObject { ["label"] = "System" },
+            "core.launcher" => new JsonObject { ["items"] = "notepad|calc|explorer" },
+            "core.calendar" => new JsonObject { ["weeks"] = 5 },
+            _ => new JsonObject()
+        };
+    }
+
+    public IReadOnlyList<LayoutWidgetItem> GetLayoutItems()
+    {
+        return _layout.Widgets.ToList();
+    }
+
+    public void SetWidgetEnabled(string instanceId, bool enabled)
+    {
+        var item = _layout.Widgets.FirstOrDefault(w => w.InstanceId == instanceId);
+        if (item is null)
+        {
+            return;
+        }
+
+        item.Enabled = enabled;
+        ScheduleLayoutSave();
+    }
+
+    public string AddWidgetInstance(string widgetType, string renderer)
+    {
+        var prefix = widgetType.Replace("core.", "");
+        var counter = GetNextCounter(prefix);
+        var instanceId = $"{prefix}-{counter}";
+
+        if (string.IsNullOrWhiteSpace(renderer))
+        {
+            renderer = GetDefaultRenderer(widgetType);
+        }
+
+        var bounds = GetDefaultBounds(widgetType);
+        var interactionMode = GetDefaultInteractionMode(widgetType);
+        var settingsRef = $"widgets/{instanceId}.json";
+        var settings = GetDefaultSettings(widgetType);
+
+        var item = new LayoutWidgetItem
+        {
+            InstanceId = instanceId,
+            WidgetType = widgetType,
+            Renderer = renderer,
+            Enabled = true,
+            Bounds = bounds,
+            InteractionMode = interactionMode,
+            SettingsRef = settingsRef
+        };
+
+        _layout.Widgets.Add(item);
+
+        var document = new WidgetSettingsDocument
+        {
+            InstanceId = instanceId,
+            WidgetType = widgetType,
+            Settings = settings
+        };
+        var settingsPath = Path.Combine(WidgetsDirectory, $"{instanceId}.json");
+        var json = JsonSerializer.Serialize(document, WidgetDeskJsonContext.Default.WidgetSettingsDocument);
+        AtomicWrite(settingsPath, json);
+
+        ScheduleLayoutSave();
+        return instanceId;
+    }
+
+    public void RemoveWidgetInstance(string instanceId)
+    {
+        _layout.Widgets.RemoveAll(w => w.InstanceId == instanceId);
+
+        var settingsPath = Path.Combine(WidgetsDirectory, $"{instanceId}.json");
+        if (File.Exists(settingsPath))
+        {
+            File.Delete(settingsPath);
+        }
+
+        ScheduleLayoutSave();
+    }
+
+    public void UpdateWidgetLayout(string instanceId, WidgetBounds bounds, string interactionMode, bool locked)
+    {
+        var item = _layout.Widgets.FirstOrDefault(w => w.InstanceId == instanceId);
+        if (item is null)
+        {
+            return;
+        }
+
+        item.Bounds = bounds;
+        item.InteractionMode = interactionMode;
+        item.Locked = locked;
+        ScheduleLayoutSave();
+    }
+
+    public void UpdateWidgetSettings(string instanceId, JsonObject settings)
+    {
+        var item = _layout.Widgets.FirstOrDefault(w => w.InstanceId == instanceId);
+        if (item is null)
+        {
+            return;
+        }
+
+        var path = Path.Combine(ConfigDirectory, (item.SettingsRef ?? $"widgets/{instanceId}.json").Replace('/', Path.DirectorySeparatorChar));
+        var document = File.Exists(path)
+            ? JsonSerializer.Deserialize(File.ReadAllText(path), WidgetDeskJsonContext.Default.WidgetSettingsDocument) ?? new WidgetSettingsDocument { InstanceId = instanceId, WidgetType = item.WidgetType }
+            : new WidgetSettingsDocument { InstanceId = instanceId, WidgetType = item.WidgetType };
+
+        document.Settings = settings;
+        var json = JsonSerializer.Serialize(document, WidgetDeskJsonContext.Default.WidgetSettingsDocument);
+        AtomicWrite(path, json);
+
+        WidgetSettingsChanged?.Invoke(instanceId, settings);
+    }
+
+    public JsonObject GetWidgetSettings(string instanceId)
+    {
+        var item = _layout.Widgets.FirstOrDefault(w => w.InstanceId == instanceId);
+        if (item is null)
+        {
+            return new JsonObject();
+        }
+
+        var path = Path.Combine(ConfigDirectory, (item.SettingsRef ?? $"widgets/{instanceId}.json").Replace('/', Path.DirectorySeparatorChar));
+        if (!File.Exists(path))
+        {
+            return new JsonObject();
+        }
+
+        try
+        {
+            var document = JsonSerializer.Deserialize(File.ReadAllText(path), WidgetDeskJsonContext.Default.WidgetSettingsDocument);
+            return document?.Settings ?? new JsonObject();
+        }
+        catch
+        {
+            return new JsonObject();
+        }
     }
 
     public void Dispose()
