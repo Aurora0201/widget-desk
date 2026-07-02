@@ -33,12 +33,20 @@ public sealed class ManagerWindow : Window
         root.Children.Add(title);
 
         var commands = new WrapPanel { Margin = new Thickness(0, 0, 0, 16) };
-        commands.Children.Add(Button("Toggle edit mode", (_, _) => _host.ToggleEditMode()));
-        commands.Children.Add(Button("Reload layout", async (_, _) => await _host.ReloadLayoutAsync()));
-        commands.Children.Add(Button("Glass theme", async (_, _) => await _host.SwitchThemeAsync("macos-glass")));
-        commands.Children.Add(Button("Solid theme", async (_, _) => await _host.SwitchThemeAsync("minimal-solid")));
-        commands.Children.Add(Button("Open config", (_, _) => _host.OpenConfigFolder()));
-        commands.Children.Add(Button("Refresh status", async (_, _) => await RefreshAsync()));
+        commands.Children.Add(Button("Toggle edit mode", () =>
+        {
+            _host.ToggleEditMode();
+            return Task.CompletedTask;
+        }));
+        commands.Children.Add(Button("Reload layout", _host.ReloadLayoutAsync));
+        commands.Children.Add(Button("Glass theme", () => _host.SwitchThemeAsync("macos-glass")));
+        commands.Children.Add(Button("Solid theme", () => _host.SwitchThemeAsync("minimal-solid")));
+        commands.Children.Add(Button("Open config", () =>
+        {
+            _host.OpenConfigFolder();
+            return Task.CompletedTask;
+        }));
+        commands.Children.Add(Button("Refresh status", RefreshAsync));
         DockPanel.SetDock(commands, Dock.Top);
         root.Children.Add(commands);
 
@@ -53,7 +61,7 @@ public sealed class ManagerWindow : Window
         Loaded += async (_, _) => await RefreshAsync();
     }
 
-    private static Button Button(string text, RoutedEventHandler handler)
+    private Button Button(string text, Func<Task> action)
     {
         var button = new Button
         {
@@ -62,7 +70,24 @@ public sealed class ManagerWindow : Window
             Padding = new Thickness(12, 7, 12, 7),
             MinWidth = 108
         };
-        button.Click += handler;
+        button.Click += async (_, _) =>
+        {
+            try
+            {
+                button.IsEnabled = false;
+                await action();
+                await RefreshAsync();
+            }
+            catch (Exception ex)
+            {
+                await AppCrashLog.WriteAsync(ex);
+                _status.Text = $"Command failed:\n{ex.Message}\n\nDetails were written to {AppCrashLog.Path}";
+            }
+            finally
+            {
+                button.IsEnabled = true;
+            }
+        };
         return button;
     }
 

@@ -74,6 +74,24 @@ public abstract class WpfWidgetRendererBase : IWidgetRenderer
         TextTrimming = TextTrimming.CharacterEllipsis
     };
 
+    protected static T Detach<T>(T element) where T : FrameworkElement
+    {
+        switch (element.Parent)
+        {
+            case Panel panel:
+                panel.Children.Remove(element);
+                break;
+            case Decorator decorator when ReferenceEquals(decorator.Child, element):
+                decorator.Child = null;
+                break;
+            case ContentControl contentControl when ReferenceEquals(contentControl.Content, element):
+                contentControl.Content = null;
+                break;
+        }
+
+        return element;
+    }
+
     public virtual ValueTask DisposeAsync()
     {
         foreach (var subscription in _subscriptions)
@@ -101,8 +119,8 @@ public sealed class ClockRenderer : WpfWidgetRendererBase
         var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         _time.SetResourceReference(TextBlock.ForegroundProperty, "WidgetDesk.TextPrimary");
         _date.SetResourceReference(TextBlock.ForegroundProperty, "WidgetDesk.TextSecondary");
-        stack.Children.Add(_time);
-        stack.Children.Add(_date);
+        stack.Children.Add(Detach(_time));
+        stack.Children.Add(Detach(_date));
         Root.Child = stack;
 
         if (!_subscribed)
@@ -136,8 +154,8 @@ public sealed class PerformanceRenderer : WpfWidgetRendererBase
         var stack = new StackPanel();
         _title.SetResourceReference(TextBlock.ForegroundProperty, "WidgetDesk.TextSecondary");
         _body.SetResourceReference(TextBlock.ForegroundProperty, "WidgetDesk.TextPrimary");
-        stack.Children.Add(_title);
-        stack.Children.Add(_body);
+        stack.Children.Add(Detach(_title));
+        stack.Children.Add(Detach(_body));
         Root.Child = stack;
 
         if (!_subscribed)
@@ -215,7 +233,7 @@ public sealed class CalendarRenderer : WpfWidgetRendererBase
             _days.Children.Add(new Border { Child = block, Height = 34 });
         }
 
-        root.Children.Add(_days);
+        root.Children.Add(Detach(_days));
         Root.Child = root;
     }
 }

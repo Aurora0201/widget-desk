@@ -78,6 +78,37 @@ public sealed class CoreRuntimeTests
         Assert.Equal("minimal-solid", theme.Id);
     }
 
+    [Fact]
+    public async Task WpfRenderer_UpdateSettingsCanRebuildWithoutLogicalParentCrash()
+    {
+        await RunOnStaThreadAsync(async () =>
+        {
+            using var temp = new TempWorkspace();
+            using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+            var dataHub = new DataHub(action => action());
+            dataHub.RegisterProvider(new WidgetDesk.App.TimeProvider());
+            var actions = new ActionService();
+            var theme = new ThemeEngine(config);
+            var instance = new WidgetInstance
+            {
+                InstanceId = "clock-test",
+                WidgetType = "core.clock",
+                Renderer = "wpf",
+                Bounds = new System.Windows.Rect(0, 0, 320, 150),
+                InteractionMode = WidgetInteractionMode.Passive,
+                Settings = new JsonObject { ["showSeconds"] = true }
+            };
+            var definition = new WidgetDefinition("core.clock", "Clock", "wpf", new System.Windows.Size(320, 150), WidgetInteractionMode.Passive, true, ["time.now"], ["data.time.read"]);
+            var renderer = new ClockRenderer(new WidgetRuntimeContext(instance, definition, config, dataHub, theme, actions));
+
+            await renderer.InitializeAsync();
+            await renderer.UpdateSettingsAsync(new JsonObject { ["showSeconds"] = false });
+
+            await renderer.DisposeAsync();
+            dataHub.Dispose();
+        });
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTimeOffset.Now.AddSeconds(3);
@@ -90,6 +121,26 @@ public sealed class CoreRuntimeTests
 
             await Task.Delay(10);
         }
+    }
+
+    private static Task RunOnStaThreadAsync(Func<Task> action)
+    {
+        var completion = new TaskCompletionSource();
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                action().GetAwaiter().GetResult();
+                completion.SetResult();
+            }
+            catch (Exception ex)
+            {
+                completion.SetException(ex);
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return completion.Task;
     }
 
     private sealed class CountingProvider : IDataProvider
