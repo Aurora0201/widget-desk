@@ -44,3 +44,6 @@ Desktop.ini
 
 # Archives generated during planning/import
 *.zip
+
+# Packaged build output
+artifacts/

@@ -12,27 +12,93 @@ public partial class App : System.Windows.Application
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-        _host = new AppHost();
+        var args = e.Args.Select(a => a.Trim()).ToArray();
+
+        if (args.Contains("--reset-user-config", StringComparer.OrdinalIgnoreCase))
+        {
+            HandleResetUserConfig(args);
+            return;
+        }
+
+        var userDataDir = ParseUserDataDir(args);
+        _host = new AppHost(userDataDir);
         try
         {
             await _host.StartAsync();
 
-            if (e.Args.Contains("--smoke-reload-layout", StringComparer.OrdinalIgnoreCase))
+            if (args.Contains("--smoke-reload-layout", StringComparer.OrdinalIgnoreCase))
             {
                 await _host.ReloadLayoutAsync();
                 await _host.WriteValidationReportAsync();
                 Shutdown(0);
             }
 
-            if (e.Args.Contains("--smoke-manager-crud", StringComparer.OrdinalIgnoreCase))
+            if (args.Contains("--smoke-manager-crud", StringComparer.OrdinalIgnoreCase))
             {
                 await RunSmokeManagerCrudAsync();
+                Shutdown(0);
+            }
+
+            if (args.Contains("--smoke-mvp-package", StringComparer.OrdinalIgnoreCase))
+            {
+                await RunSmokeMvpPackageAsync();
                 Shutdown(0);
             }
         }
         catch (Exception ex)
         {
             await AppCrashLog.WriteAsync(ex);
+            Shutdown(1);
+        }
+    }
+
+    private static string? ParseUserDataDir(string[] args)
+    {
+        for (var i = 0; i < args.Length - 1; i++)
+        {
+            if (args[i].Equals("--user-data-dir", StringComparison.OrdinalIgnoreCase))
+            {
+                return args[i + 1];
+            }
+        }
+        return null;
+    }
+
+    private void HandleResetUserConfig(string[] args)
+    {
+        try
+        {
+            var userDataDir = ParseUserDataDir(args)
+                ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WidgetDesk");
+
+            var fullPath = Path.GetFullPath(userDataDir);
+            var dirName = Path.GetFileName(fullPath);
+
+            // Safety check: only allow reset if the directory name contains "WidgetDesk"
+            // or if it's under the system temp directory (for test scenarios).
+            var isUnderTemp = fullPath.StartsWith(Path.GetTempPath(), StringComparison.OrdinalIgnoreCase);
+            var isWidgetDeskDir = dirName.IndexOf("WidgetDesk", StringComparison.OrdinalIgnoreCase) >= 0;
+
+            if (!isUnderTemp && !isWidgetDeskDir)
+            {
+                throw new InvalidOperationException(
+                    $"Refusing to reset user config: directory '{fullPath}' does not contain 'WidgetDesk' in its name and is not under TEMP.");
+            }
+
+            if (Directory.Exists(fullPath))
+            {
+                Directory.Delete(fullPath, true);
+            }
+
+            // Re-seed defaults
+            var paths = RuntimePaths.ForUserDataDirectory(fullPath);
+            RuntimePaths.SeedFromBundledOrDefaults(paths);
+
+            Shutdown(0);
+        }
+        catch (Exception ex)
+        {
+            _ = AppCrashLog.WriteAsync(ex);
             Shutdown(1);
         }
     }
@@ -106,6 +172,66 @@ public partial class App : System.Windows.Application
                 }
             }
         }
+    }
+
+    private async Task RunSmokeMvpPackageAsync()
+    {
+        var host = _host!;
+        var dataDir = host.UserDataDirectory;
+        var configDir = host.ConfigDirectory;
+
+        // Verify we're using the user data directory, not AppContext.BaseDirectory
+        if (string.IsNullOrWhiteSpace(dataDir))
+            throw new InvalidOperationException("UserDataDirectory is empty");
+        if (dataDir.Equals(AppContext.BaseDirectory, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("UserDataDirectory must not be AppContext.BaseDirectory");
+
+        // Verify directories exist
+        if (!Directory.Exists(configDir))
+            throw new InvalidOperationException($"Config directory does not exist: {configDir}");
+
+        // Verify key config files exist
+        AssertFileExists(System.IO.Path.Combine(configDir, "app.toml"), "app.toml");
+        AssertFileExists(System.IO.Path.Combine(configDir, "layout.json"), "layout.json");
+        AssertFileExists(System.IO.Path.Combine(configDir, "plugins.json"), "plugins.json");
+
+        // Verify widget settings
+        var widgetsDir = System.IO.Path.Combine(configDir, "widgets");
+        AssertFileExists(System.IO.Path.Combine(widgetsDir, "clock-main.json"), "clock-main.json");
+        AssertFileExists(System.IO.Path.Combine(widgetsDir, "weather-main.json"), "weather-main.json");
+        AssertFileExists(System.IO.Path.Combine(widgetsDir, "performance-main.json"), "performance-main.json");
+        AssertFileExists(System.IO.Path.Combine(widgetsDir, "launcher-main.json"), "launcher-main.json");
+        AssertFileExists(System.IO.Path.Combine(widgetsDir, "calendar-main.json"), "calendar-main.json");
+
+        // Verify themes
+        var themesDir = System.IO.Path.Combine(dataDir, "themes");
+        AssertFileExists(System.IO.Path.Combine(themesDir, "macos-glass.json"), "macos-glass.json");
+        AssertFileExists(System.IO.Path.Combine(themesDir, "minimal-solid.json"), "minimal-solid.json");
+
+        // Verify web widget package
+        var webWidgetDir = System.IO.Path.Combine(dataDir, "widgets", "weather-card");
+        AssertFileExists(System.IO.Path.Combine(webWidgetDir, "widget.json"), "weather-card/widget.json");
+        AssertFileExists(System.IO.Path.Combine(webWidgetDir, "dist", "index.html"), "weather-card/dist/index.html");
+
+        // Verify runtime can start and reload
+        await host.ReloadLayoutAsync();
+
+        // Verify CRUD flow
+        var instanceId = await host.AddWidgetInstanceAsync("core.clock", "wpf");
+        await host.SetWidgetEnabledAsync(instanceId, false);
+        await host.SetWidgetEnabledAsync(instanceId, true);
+        await host.UpdateWidgetLayoutAsync(instanceId,
+            new WidgetBounds { X = 200, Y = 200, Width = 400, Height = 200 },
+            "Interactive", false);
+        await host.ReloadLayoutAsync();
+        await host.RemoveWidgetInstanceAsync(instanceId);
+        await host.ReloadLayoutAsync();
+    }
+
+    private static void AssertFileExists(string path, string label)
+    {
+        if (!File.Exists(path))
+            throw new InvalidOperationException($"Required file missing: {label} ({path})");
     }
 
     protected override void OnExit(ExitEventArgs e)

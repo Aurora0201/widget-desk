@@ -14,19 +14,26 @@ public sealed class AppHost : IDisposable
     private WidgetRuntime? _runtime;
     private ActionService? _actionService;
     private bool _disposed;
+    private readonly string _userDataDirectory;
 
     public ThemeEngine ThemeEngine { get; private set; } = null!;
     public bool IsEditMode => _runtime?.IsEditMode ?? false;
     public string CurrentThemeId => ThemeEngine.Current.Id;
     public string ConfigDirectory => _configStore?.ConfigDirectory ?? "";
     public IReadOnlyList<WidgetInstance> CurrentWidgets => _runtime?.CurrentWidgets ?? [];
+    public string UserDataDirectory => _userDataDirectory;
+
+    public AppHost(string? userDataDirectory = null)
+    {
+        _userDataDirectory = userDataDirectory
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WidgetDesk");
+    }
 
     public async Task StartAsync()
     {
         Application.Current.Properties["Host"] = this;
 
-        var baseDirectory = AppContext.BaseDirectory;
-        _configStore = new ConfigStore(baseDirectory, Application.Current.Dispatcher);
+        _configStore = new ConfigStore(_userDataDirectory, Application.Current.Dispatcher);
         _pluginHost = new PluginHost();
         _pluginHost.RegisterBuiltIns(_configStore);
 

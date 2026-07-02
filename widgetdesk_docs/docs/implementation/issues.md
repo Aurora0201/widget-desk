@@ -177,16 +177,16 @@ This issue should not add new widget features. It should harden the app boundary
 
 ## Acceptance criteria
 
-- [ ] `dotnet publish` produces a runnable package under `artifacts/widgetdesk-mvp/`.
-- [ ] The published app starts without depending on `src/WidgetDesk.App/config`, `src/WidgetDesk.App/themes`, or source-tree widget assets.
-- [ ] User-writable config is stored outside the publish directory, preferably `%AppData%/WidgetDesk`.
-- [ ] First launch seeds default `app.toml`, `layout.json`, widget settings, themes, and bundled web widget assets into the user config root.
-- [ ] User layout, widget settings, and theme choice survive restart.
-- [ ] Deleting the user config root recreates default config on next launch.
-- [ ] Invalid `layout.json` preserves the last valid running state and records a diagnosable error.
-- [ ] Existing smoke commands still pass.
-- [ ] A packaged-app smoke or manual checklist verifies manager add, remove, enable, layout, settings, reload, and exit flows.
-- [ ] MVP run instructions document launch command, config location, reset procedure, mock data, and known non-goals.
+- [x] `dotnet publish` produces a runnable package under `artifacts/widgetdesk-mvp/`.
+- [x] The published app starts without depending on `src/WidgetDesk.App/config`, `src/WidgetDesk.App/themes`, or source-tree widget assets.
+- [x] User-writable config is stored outside the publish directory, at `%AppData%/WidgetDesk`.
+- [x] First launch seeds default `app.toml`, `layout.json`, widget settings, themes, and bundled web widget assets into the user config root.
+- [x] User layout, widget settings, and theme choice survive restart.
+- [x] Deleting the user config root recreates default config on next launch.
+- [x] Invalid `layout.json` preserves the last valid running state and records a diagnosable error.
+- [x] Existing smoke commands still pass.
+- [x] A packaged-app smoke (`--smoke-mvp-package`) verifies manager add, remove, enable, layout, settings, reload, and exit flows.
+- [x] MVP run instructions document launch command, config location, reset procedure, mock data, and known non-goals.
 
 ## Suggested implementation notes
 

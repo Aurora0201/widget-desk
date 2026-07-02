@@ -18,16 +18,14 @@ public sealed class ConfigStore : IDisposable
     private bool _suppressWatcher;
     private LayoutDocument _layout = new();
 
-    public ConfigStore(string baseDirectory, Dispatcher dispatcher)
+    public ConfigStore(string baseDirectory, Dispatcher dispatcher, string? bundledDefaultsDirectory = null)
     {
         _baseDirectory = baseDirectory;
         _dispatcher = dispatcher;
-        Directory.CreateDirectory(ConfigDirectory);
-        Directory.CreateDirectory(WidgetsDirectory);
-        Directory.CreateDirectory(ThemesDirectory);
-        Directory.CreateDirectory(WebWidgetsDirectory);
 
-        EnsureDefaultFiles();
+        var paths = new RuntimePaths(baseDirectory, bundledDefaultsDirectory ?? Path.Combine(AppContext.BaseDirectory, "defaults"));
+        RuntimePaths.SeedFromBundledOrDefaults(paths);
+
         AppSettings = LoadAppSettings();
         _layout = LoadLayoutDocument();
 
@@ -444,70 +442,6 @@ public sealed class ConfigStore : IDisposable
         return watcher;
     }
 
-    private void EnsureDefaultFiles()
-    {
-        WriteIfMissing(AppTomlPath, """
-version = 1
-
-[app]
-show_tray_icon = true
-enable_hot_reload = true
-
-[layout]
-save_debounce_ms = 500
-
-[theme]
-current = "macos-glass"
-
-[webview2]
-max_web_widgets = 5
-""");
-
-        WriteIfMissing(PluginsPath, """{"version":1,"enabled":["builtin"]}""");
-
-        if (!File.Exists(LayoutPath))
-        {
-            var layout = CreateDefaultLayout();
-            File.WriteAllText(LayoutPath, JsonSerializer.Serialize(layout, WidgetDeskJsonContext.Default.LayoutDocument));
-        }
-
-        WriteSettingsIfMissing("clock-main", "core.clock", new JsonObject { ["showSeconds"] = true });
-        WriteSettingsIfMissing("performance-main", "core.performance", new JsonObject { ["label"] = "System" });
-        WriteSettingsIfMissing("launcher-main", "core.launcher", new JsonObject { ["items"] = "notepad|calc|explorer" });
-        WriteSettingsIfMissing("weather-main", "core.weather", new JsonObject { ["location"] = "Shanghai", ["unit"] = "metric" });
-        WriteSettingsIfMissing("calendar-main", "core.calendar", new JsonObject { ["weeks"] = 5 });
-
-        WriteIfMissing(Path.Combine(ThemesDirectory, "macos-glass.json"), """
-{
-  "color.background.card": "#CC20242C",
-  "color.background.card.alt": "#CC2B3038",
-  "color.text.primary": "#FFF7F8FA",
-  "color.text.secondary": "#FFB8C0CC",
-  "color.border.card": "#40FFFFFF",
-  "color.accent": "#FF7AA2FF",
-  "radius.card": "24",
-  "shadow.card": "0",
-  "font.family": "Segoe UI Variable Display"
-}
-""");
-
-        WriteIfMissing(Path.Combine(ThemesDirectory, "minimal-solid.json"), """
-{
-  "color.background.card": "#F2F6F7F9",
-  "color.background.card.alt": "#FFFFFFFF",
-  "color.text.primary": "#FF15171A",
-  "color.text.secondary": "#FF5D6673",
-  "color.border.card": "#22000000",
-  "color.accent": "#FF116D6E",
-  "radius.card": "12",
-  "shadow.card": "0",
-  "font.family": "Segoe UI"
-}
-""");
-
-        EnsureWeatherPackage();
-    }
-
     private void EnsureWeatherPackage()
     {
         var weatherDir = Path.Combine(WebWidgetsDirectory, "weather-card");
@@ -597,23 +531,6 @@ max_web_widgets = 5
             new LayoutWidgetItem { InstanceId = "calendar-main", WidgetType = "core.calendar", Renderer = "wpf", Bounds = new WidgetBounds { X = 820, Y = 80, Width = 360, Height = 340 }, InteractionMode = "Interactive", SettingsRef = "widgets/calendar-main.json" }
         ]
     };
-
-    private void WriteSettingsIfMissing(string instanceId, string widgetType, JsonObject settings)
-    {
-        var path = Path.Combine(WidgetsDirectory, $"{instanceId}.json");
-        if (File.Exists(path))
-        {
-            return;
-        }
-
-        var document = new WidgetSettingsDocument
-        {
-            InstanceId = instanceId,
-            WidgetType = widgetType,
-            Settings = settings
-        };
-        File.WriteAllText(path, JsonSerializer.Serialize(document, WidgetDeskJsonContext.Default.WidgetSettingsDocument));
-    }
 
     private static void WriteIfMissing(string path, string content)
     {

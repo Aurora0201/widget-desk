@@ -1,0 +1,10 @@
+{
+  "id": "core.weather",
+  "name": "Weather",
+  "version": "0.1.0",
+  "renderer": "webview2",
+  "entry": "dist/index.html",
+  "defaultSize": { "x": 0, "y": 0, "width": 360, "height": 220 },
+  "permissions": [ "data.weather.read" ],
+  "data": [ "weather.current" ]
+}

@@ -28,6 +28,7 @@ The runtime architecture slices have initial implementations. The next milestone
 - Building WPF or WebView2 widgets: read `docs/rendering-and-webbridge.md`, `docs/datahub.md`, then ADR 0004, 0005, 0007, and 0014.
 - Building config, theme, plugins, or actions: read `docs/config-theme-plugin-action.md`, then ADR 0008, 0009, 0010, 0011, and 0013.
 - Planning implementation: read `docs/implementation/implementation-plan.md` and `docs/implementation/issues.md`.
+- MVP runtime package: read `docs/implementation/mvp-runtime-package.md`.
 
 ## Documentation Rules
 

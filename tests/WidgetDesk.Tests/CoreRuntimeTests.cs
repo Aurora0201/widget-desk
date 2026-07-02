@@ -400,6 +400,119 @@ public sealed class CoreRuntimeTests
         var reloaded = config.GetLayoutItems();
         Assert.Contains(reloaded, i => i.InstanceId == instanceId);
     }
+    [Fact]
+    public void RuntimePaths_DefaultUserDataDirectory_IsUnderAppDataWidgetDesk()
+    {
+        var paths = RuntimePaths.CreateDefault();
+        var expected = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "WidgetDesk");
+        Assert.Equal(expected, paths.UserDataDirectory);
+    }
+
+    [Fact]
+    public void RuntimePaths_ForUserDataDirectory_UsesProvidedDirectory()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), $"widgetdesk-test-{Guid.NewGuid():N}");
+        try
+        {
+            var paths = RuntimePaths.ForUserDataDirectory(temp);
+            Assert.Equal(temp, paths.UserDataDirectory);
+            Assert.NotEqual(AppContext.BaseDirectory, paths.UserDataDirectory);
+        }
+        finally
+        {
+            if (Directory.Exists(temp)) Directory.Delete(temp, true);
+        }
+    }
+
+    [Fact]
+    public void ConfigStore_FirstRunSeedsUserConfigWithoutOverwritingExistingFiles()
+    {
+        using var temp = new TempWorkspace();
+
+        // First initialization: seed all defaults
+        using (var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher))
+        {
+            Assert.True(File.Exists(config.AppTomlPath));
+            Assert.True(File.Exists(config.LayoutPath));
+            Assert.True(File.Exists(config.PluginsPath));
+
+            var widgetsDir = Path.Combine(config.ConfigDirectory, "widgets");
+            Assert.True(File.Exists(Path.Combine(widgetsDir, "clock-main.json")));
+            Assert.True(File.Exists(Path.Combine(widgetsDir, "weather-main.json")));
+            Assert.True(File.Exists(Path.Combine(widgetsDir, "performance-main.json")));
+            Assert.True(File.Exists(Path.Combine(widgetsDir, "launcher-main.json")));
+            Assert.True(File.Exists(Path.Combine(widgetsDir, "calendar-main.json")));
+
+            var themesDir = Path.Combine(temp.Path, "themes");
+            Assert.True(File.Exists(Path.Combine(themesDir, "macos-glass.json")));
+            Assert.True(File.Exists(Path.Combine(themesDir, "minimal-solid.json")));
+
+            var webDir = Path.Combine(temp.Path, "widgets", "weather-card");
+            Assert.True(File.Exists(Path.Combine(webDir, "widget.json")));
+            Assert.True(File.Exists(Path.Combine(webDir, "dist", "index.html")));
+
+            // Modify app.toml to add a marker
+            File.WriteAllText(config.AppTomlPath, File.ReadAllText(config.AppTomlPath) + "\n# MARKER=modified\n");
+        }
+
+        // Second initialization: should NOT overwrite the marker
+        using (var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher))
+        {
+            var content = File.ReadAllText(config.AppTomlPath);
+            Assert.Contains("# MARKER=modified", content);
+        }
+    }
+
+    [Fact]
+    public void ConfigStore_ResetUserConfig_RecreatesDefaults()
+    {
+        using var temp = new TempWorkspace();
+
+        // Seed defaults
+        using (var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher))
+        {
+            // Write a custom layout to simulate user changes
+            var customLayout = """{"version":1,"name":"custom","widgets":[]}""";
+            File.WriteAllText(config.LayoutPath, customLayout);
+            Assert.Contains("custom", File.ReadAllText(config.LayoutPath));
+
+            // Write a marker file
+            var markerPath = Path.Combine(temp.Path, "config", "user-marker.txt");
+            File.WriteAllText(markerPath, "user data");
+        }
+
+        // Simulate reset: delete and re-seed
+        var configDir = Path.Combine(temp.Path, "config");
+        if (Directory.Exists(configDir))
+        {
+            Directory.Delete(configDir, true);
+        }
+        var themesDir = Path.Combine(temp.Path, "themes");
+        if (Directory.Exists(themesDir))
+        {
+            Directory.Delete(themesDir, true);
+        }
+        var widgetsDir = Path.Combine(temp.Path, "widgets");
+        if (Directory.Exists(widgetsDir))
+        {
+            Directory.Delete(widgetsDir, true);
+        }
+
+        var paths = RuntimePaths.ForUserDataDirectory(temp.Path);
+        RuntimePaths.SeedFromBundledOrDefaults(paths);
+
+        // Verify defaults are recreated
+        Assert.True(File.Exists(paths.LayoutPath));
+        var layoutContent = File.ReadAllText(paths.LayoutPath);
+        Assert.Contains("clock-main", layoutContent);
+        Assert.Contains("weather-main", layoutContent);
+
+        // Marker should be gone
+        Assert.False(File.Exists(Path.Combine(temp.Path, "config", "user-marker.txt")));
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTimeOffset.Now.AddSeconds(3);
