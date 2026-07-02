@@ -166,3 +166,35 @@ Support local Web Widget packages with manifests, validated permissions, local a
 ## Blocked by
 
 Issue 8.
+
+## 10. Prepare WidgetDesk MVP Runtime Package
+
+## What to build
+
+Create a publishable Windows runtime artifact and move WidgetDesk from "developer can run it from source" to "MVP can be launched and verified from a clean output folder".
+
+This issue should not add new widget features. It should harden the app boundary between bundled defaults, user-writable state, and packaged output.
+
+## Acceptance criteria
+
+- [ ] `dotnet publish` produces a runnable package under `artifacts/widgetdesk-mvp/`.
+- [ ] The published app starts without depending on `src/WidgetDesk.App/config`, `src/WidgetDesk.App/themes`, or source-tree widget assets.
+- [ ] User-writable config is stored outside the publish directory, preferably `%AppData%/WidgetDesk`.
+- [ ] First launch seeds default `app.toml`, `layout.json`, widget settings, themes, and bundled web widget assets into the user config root.
+- [ ] User layout, widget settings, and theme choice survive restart.
+- [ ] Deleting the user config root recreates default config on next launch.
+- [ ] Invalid `layout.json` preserves the last valid running state and records a diagnosable error.
+- [ ] Existing smoke commands still pass.
+- [ ] A packaged-app smoke or manual checklist verifies manager add, remove, enable, layout, settings, reload, and exit flows.
+- [ ] MVP run instructions document launch command, config location, reset procedure, mock data, and known non-goals.
+
+## Suggested implementation notes
+
+- Keep bundled defaults read-only from the application perspective.
+- Treat `%AppData%/WidgetDesk` as user state, not as generated build output.
+- Avoid an installer for this issue unless publishing proves a blocker; a zip-style folder is enough for MVP.
+- Do not add cloud sync, marketplace behavior, account integrations, WorkerW binding, or a theme editor.
+
+## Blocked by
+
+Issue 9.

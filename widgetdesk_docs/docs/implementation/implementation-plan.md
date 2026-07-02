@@ -172,6 +172,28 @@ Acceptance:
 - the widget can read allowed data through WebBridge
 - denied capabilities return structured errors
 
+## Stage 8: MVP Runtime Package
+
+Goal: turn the developer-runnable runtime into a clean MVP artifact that can be launched and verified outside the source tree.
+
+Build:
+
+- `dotnet publish` output under `artifacts/widgetdesk-mvp/`
+- user-writable config root outside the publish directory, preferably `%AppData%/WidgetDesk`
+- first-run config seeding from bundled defaults
+- reset-to-defaults path for corrupted or unwanted local config
+- `README` or runbook for MVP operation
+- packaged-app smoke command or manual checklist that runs against the publish output
+
+Acceptance:
+
+- a clean publish can be launched without reading config from `src/WidgetDesk.App`
+- user layout and widget settings survive app restart
+- deleting the user config root recreates default config on next launch
+- manager add, remove, enable, layout, and settings flows work in the published app
+- invalid `layout.json` does not crash the packaged app and preserves the last valid running state
+- the MVP docs clearly state current mock data and non-goals
+
 ## Later
 
 - Provider and Action extension points

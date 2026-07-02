@@ -4,6 +4,15 @@ WidgetDesk is a Windows native multi-window widget runtime. Each widget is a rea
 
 This folder is the normalized planning set. The original discussion notes are preserved under `archive/original-discussion/`.
 
+## Current Focus
+
+The runtime architecture slices have initial implementations. The next milestone is to turn the developer-runnable prototype into an MVP runtime package:
+
+- publish a clean Windows build under `artifacts/widgetdesk-mvp/`
+- move user-writable configuration out of the build output directory
+- verify the packaged app by running it outside the source tree
+- document how to run, reset, and inspect the MVP
+
 ## Start Here
 
 - [CONTEXT.md](./CONTEXT.md) defines the project language. Use these terms in issues, code, and future docs.
