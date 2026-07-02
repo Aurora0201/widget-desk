@@ -95,12 +95,18 @@ public sealed class ManagerWindow : Window
     {
         var reportPath = await _host.WriteValidationReportAsync();
         var report = File.Exists(reportPath) ? await File.ReadAllTextAsync(reportPath) : "Validation report not found.";
+        var widgets = string.Join(Environment.NewLine, _host.CurrentWidgets.Select(widget =>
+            $"- {widget.InstanceId} | {widget.WidgetType} | {widget.Renderer} | {widget.Bounds.X:0},{widget.Bounds.Y:0} {widget.Bounds.Width:0}x{widget.Bounds.Height:0} | {widget.InteractionMode}"));
         _status.Text = $"""
 Runtime
 -------
 Edit mode: {_host.IsEditMode}
 Theme: {_host.CurrentThemeId}
 Config: {_host.ConfigDirectory}
+
+Widgets
+-------
+{widgets}
 
 Validation
 ----------

@@ -15,7 +15,7 @@ public sealed class WidgetWindow : Window
     private const int WsExNoActivate = 0x08000000;
     private readonly Border _editOverlay = new();
     private readonly Grid _root = new();
-    private readonly WidgetInstance _instance;
+    private WidgetInstance _instance;
     private readonly Action<string, Rect> _boundsChanged;
     private IWidgetRenderer? _renderer;
     private bool _isEditMode;
@@ -106,6 +106,20 @@ public sealed class WidgetWindow : Window
         {
             await _renderer.UpdateSettingsAsync(settings);
         }
+    }
+
+    public void UpdateInstance(WidgetInstance instance)
+    {
+        _instance = instance;
+        ApplyClickThrough();
+    }
+
+    public void ApplyBounds(Rect bounds)
+    {
+        Left = bounds.X;
+        Top = bounds.Y;
+        Width = bounds.Width;
+        Height = bounds.Height;
     }
 
     private void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)

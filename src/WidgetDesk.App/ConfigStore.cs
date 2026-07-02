@@ -95,6 +95,18 @@ public sealed class ConfigStore : IDisposable
         return instances;
     }
 
+    public bool ReloadLayoutFromDisk()
+    {
+        var next = LoadLayoutDocument();
+        if (next.Widgets.Count == 0)
+        {
+            return false;
+        }
+
+        _layout = next;
+        return true;
+    }
+
     public void UpdateBounds(string instanceId, Rect bounds)
     {
         var item = _layout.Widgets.FirstOrDefault(widget => widget.InstanceId == instanceId);

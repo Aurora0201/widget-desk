@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows.Threading;
+using WidgetDesk.Core;
 using WidgetDesk.App;
 
 namespace WidgetDesk.Tests;
@@ -109,6 +110,51 @@ public sealed class CoreRuntimeTests
         });
     }
 
+    [Fact]
+    public void LayoutDiffAnalyzer_ClassifiesReloadChangesBySemanticMeaning()
+    {
+        var current = new Dictionary<string, WidgetSnapshot>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["clock-main"] = Snapshot("clock-main", "core.clock", "wpf", 10, 20, 300, 120, false, "Passive", "a"),
+            ["weather-main"] = Snapshot("weather-main", "core.weather", "webview2", 40, 50, 360, 220, false, "Passive", "a"),
+            ["old-main"] = Snapshot("old-main", "core.clock", "wpf", 1, 1, 100, 100, false, "Passive", "a")
+        };
+        var next = new Dictionary<string, WidgetSnapshot>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["clock-main"] = Snapshot("clock-main", "core.clock", "wpf", 30, 40, 300, 120, false, "Passive", "a"),
+            ["weather-main"] = Snapshot("weather-main", "core.weather", "wpf", 40, 50, 360, 220, false, "Passive", "a"),
+            ["settings-main"] = Snapshot("settings-main", "core.performance", "wpf", 1, 1, 100, 100, false, "Passive", "b"),
+            ["new-main"] = Snapshot("new-main", "core.calendar", "wpf", 2, 2, 100, 100, false, "Interactive", "a")
+        };
+        current["settings-main"] = Snapshot("settings-main", "core.performance", "wpf", 1, 1, 100, 100, false, "Passive", "a");
+
+        var diff = LayoutDiffAnalyzer.Diff(current, next);
+
+        Assert.Contains(diff.BoundsChanged, widget => widget.InstanceId == "clock-main");
+        Assert.Contains(diff.RendererChanged, widget => widget.InstanceId == "weather-main");
+        Assert.Contains(diff.SettingsChanged, widget => widget.InstanceId == "settings-main");
+        Assert.Contains(diff.Added, widget => widget.InstanceId == "new-main");
+        Assert.Contains(diff.Removed, widget => widget.InstanceId == "old-main");
+    }
+
+    [Fact]
+    public void ConfigStore_InvalidLayoutReloadKeepsLastValidState()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+        var host = new PluginHost();
+        host.RegisterBuiltIns(config);
+        var before = config.LoadWidgetInstances(host.WidgetRegistry);
+
+        File.WriteAllText(config.LayoutPath, "{ invalid json");
+        var reloaded = config.ReloadLayoutFromDisk();
+        var after = config.LoadWidgetInstances(host.WidgetRegistry);
+
+        Assert.True(reloaded);
+        Assert.Equal(before.Count, after.Count);
+        Assert.Equal(before.Select(widget => widget.InstanceId), after.Select(widget => widget.InstanceId));
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTimeOffset.Now.AddSeconds(3);
@@ -122,6 +168,19 @@ public sealed class CoreRuntimeTests
             await Task.Delay(10);
         }
     }
+
+    private static WidgetSnapshot Snapshot(
+        string id,
+        string widgetType,
+        string renderer,
+        double x,
+        double y,
+        double width,
+        double height,
+        bool locked,
+        string interactionMode,
+        string settings) =>
+        new(id, widgetType, renderer, x, y, width, height, locked, interactionMode, settings);
 
     private static Task RunOnStaThreadAsync(Func<Task> action)
     {

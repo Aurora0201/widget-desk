@@ -1,5 +1,6 @@
-using System.Windows;
+using System.Text.Json;
 using System.Windows.Threading;
+using WidgetDesk.Core;
 
 namespace WidgetDesk.App;
 
@@ -11,7 +12,7 @@ public sealed class WidgetRuntime : IDisposable
     private readonly ThemeEngine _themeEngine;
     private readonly ActionService _actionService;
     private readonly Dictionary<string, WidgetWindow> _windows = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dispatcher _dispatcher;
+    private readonly Dictionary<string, WidgetInstance> _instances = new(StringComparer.OrdinalIgnoreCase);
     private bool _isEditMode;
 
     public WidgetRuntime(
@@ -27,10 +28,12 @@ public sealed class WidgetRuntime : IDisposable
         _dataHub = dataHub;
         _themeEngine = themeEngine;
         _actionService = actionService;
-        _dispatcher = dispatcher;
     }
 
     public bool IsEditMode => _isEditMode;
+
+    public IReadOnlyList<WidgetInstance> CurrentWidgets =>
+        _instances.Values.OrderBy(widget => widget.InstanceId).ToList();
 
     public async Task StartAsync()
     {
@@ -43,41 +46,75 @@ public sealed class WidgetRuntime : IDisposable
 
     public async Task ReloadLayoutAsync()
     {
-        var nextInstances = _configStore.LoadWidgetInstances(_pluginHost.WidgetRegistry);
-        var nextIds = nextInstances.Select(instance => instance.InstanceId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _configStore.ReloadLayoutFromDisk();
+        var nextById = _configStore
+            .LoadWidgetInstances(_pluginHost.WidgetRegistry)
+            .ToDictionary(instance => instance.InstanceId, StringComparer.OrdinalIgnoreCase);
 
-        foreach (var id in _windows.Keys.Where(id => !nextIds.Contains(id)).ToList())
+        var diff = LayoutDiffAnalyzer.Diff(ToSnapshots(_instances), ToSnapshots(nextById));
+        if (!diff.HasChanges)
         {
-            _windows[id].Close();
-            _windows.Remove(id);
+            return;
         }
 
-        foreach (var instance in nextInstances)
+        foreach (var removed in diff.Removed)
         {
+            CloseInstance(removed.InstanceId);
+        }
+
+        foreach (var changed in diff.RendererChanged)
+        {
+            CloseInstance(changed.InstanceId);
+            await CreateOrReplaceAsync(nextById[changed.InstanceId]);
+        }
+
+        foreach (var added in diff.Added)
+        {
+            await CreateOrReplaceAsync(nextById[added.InstanceId]);
+        }
+
+        foreach (var changed in diff.BoundsChanged)
+        {
+            var instance = nextById[changed.InstanceId];
             if (_windows.TryGetValue(instance.InstanceId, out var window))
             {
-                window.Left = instance.Bounds.X;
-                window.Top = instance.Bounds.Y;
-                window.Width = instance.Bounds.Width;
-                window.Height = instance.Bounds.Height;
+                window.ApplyBounds(instance.Bounds);
+            }
+
+            _instances[instance.InstanceId] = instance;
+        }
+
+        foreach (var changed in diff.SettingsChanged)
+        {
+            var instance = nextById[changed.InstanceId];
+            if (_windows.TryGetValue(instance.InstanceId, out var window))
+            {
                 await window.UpdateSettingsAsync(instance.Settings);
+            }
+
+            _instances[instance.InstanceId] = instance;
+        }
+
+        foreach (var changed in diff.InteractionChanged)
+        {
+            var instance = nextById[changed.InstanceId];
+            if (_windows.TryGetValue(instance.InstanceId, out var window))
+            {
+                window.UpdateInstance(instance);
                 window.SetEditMode(_isEditMode);
             }
-            else
-            {
-                await CreateOrReplaceAsync(instance);
-            }
+
+            _instances[instance.InstanceId] = instance;
         }
     }
 
     public async Task RestartAsync()
     {
-        foreach (var window in _windows.Values)
+        foreach (var id in _windows.Keys.ToList())
         {
-            window.Close();
+            CloseInstance(id);
         }
 
-        _windows.Clear();
         await StartAsync();
         SetEditMode(_isEditMode);
     }
@@ -87,6 +124,11 @@ public sealed class WidgetRuntime : IDisposable
         if (_windows.TryGetValue(instanceId, out var window))
         {
             await window.UpdateSettingsAsync(settings);
+        }
+
+        if (_instances.TryGetValue(instanceId, out var instance))
+        {
+            instance.Settings = settings;
         }
     }
 
@@ -131,6 +173,7 @@ public sealed class WidgetRuntime : IDisposable
         var renderer = rendererFactory(context);
         var window = new WidgetWindow(instance, _configStore.UpdateBounds);
         _windows[instance.InstanceId] = window;
+        _instances[instance.InstanceId] = instance;
         await window.MountRendererAsync(renderer);
         await window.ApplyThemeAsync(_themeEngine.Current);
         window.SetEditMode(_isEditMode);
@@ -138,14 +181,45 @@ public sealed class WidgetRuntime : IDisposable
         instance.State = WidgetInstanceState.Running;
     }
 
-    public void Dispose()
+    private void CloseInstance(string instanceId)
     {
-        foreach (var window in _windows.Values)
+        if (_windows.Remove(instanceId, out var window))
         {
             window.Close();
         }
 
-        _windows.Clear();
+        _instances.Remove(instanceId);
+    }
+
+    private static IReadOnlyDictionary<string, WidgetSnapshot> ToSnapshots(IReadOnlyDictionary<string, WidgetInstance> instances)
+    {
+        return instances.ToDictionary(
+            pair => pair.Key,
+            pair => ToSnapshot(pair.Value),
+            StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static WidgetSnapshot ToSnapshot(WidgetInstance instance)
+    {
+        return new WidgetSnapshot(
+            instance.InstanceId,
+            instance.WidgetType,
+            instance.Renderer,
+            Math.Round(instance.Bounds.X, 1),
+            Math.Round(instance.Bounds.Y, 1),
+            Math.Round(instance.Bounds.Width, 1),
+            Math.Round(instance.Bounds.Height, 1),
+            instance.Locked,
+            instance.InteractionMode.ToString(),
+            JsonSerializer.Serialize(instance.Settings));
+    }
+
+    public void Dispose()
+    {
+        foreach (var id in _windows.Keys.ToList())
+        {
+            CloseInstance(id);
+        }
     }
 }
 

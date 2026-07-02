@@ -19,6 +19,7 @@ public sealed class AppHost : IDisposable
     public bool IsEditMode => _runtime?.IsEditMode ?? false;
     public string CurrentThemeId => ThemeEngine.Current.Id;
     public string ConfigDirectory => _configStore?.ConfigDirectory ?? "";
+    public IReadOnlyList<WidgetInstance> CurrentWidgets => _runtime?.CurrentWidgets ?? [];
 
     public async Task StartAsync()
     {

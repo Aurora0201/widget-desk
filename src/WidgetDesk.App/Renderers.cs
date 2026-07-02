@@ -137,6 +137,12 @@ public sealed class ClockRenderer : WpfWidgetRendererBase
             });
         }
     }
+
+    public override Task UpdateSettingsAsync(JsonObject settings)
+    {
+        Context.Instance.Settings = settings;
+        return Task.CompletedTask;
+    }
 }
 
 public sealed class PerformanceRenderer : WpfWidgetRendererBase
@@ -168,6 +174,13 @@ public sealed class PerformanceRenderer : WpfWidgetRendererBase
                 _body.Text = $"CPU {doc.RootElement.GetProperty("cpu").GetInt32()}%\nRAM {doc.RootElement.GetProperty("memoryMb").GetDouble():0.0} MB\nNET {doc.RootElement.GetProperty("network").GetString()}";
             });
         }
+    }
+
+    public override Task UpdateSettingsAsync(JsonObject settings)
+    {
+        Context.Instance.Settings = settings;
+        _title.Text = settings.GetString("label", "Performance");
+        return Task.CompletedTask;
     }
 }
 
@@ -235,6 +248,12 @@ public sealed class CalendarRenderer : WpfWidgetRendererBase
 
         root.Children.Add(Detach(_days));
         Root.Child = root;
+    }
+
+    public override Task UpdateSettingsAsync(JsonObject settings)
+    {
+        Context.Instance.Settings = settings;
+        return Task.CompletedTask;
     }
 }
 

@@ -19,4 +19,8 @@
     <None Include="themes\**\*.*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\WidgetDesk.Core\WidgetDesk.Core.csproj" />
+  </ItemGroup>
+
 </Project>
