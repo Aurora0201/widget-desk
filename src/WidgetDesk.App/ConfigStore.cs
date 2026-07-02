@@ -14,6 +14,7 @@ public sealed class ConfigStore : IDisposable
     private readonly FileSystemWatcher _themeWatcher;
     private readonly FileSystemWatcher _webWidgetWatcher;
     private readonly DispatcherTimer _saveTimer;
+    private readonly Dictionary<string, DispatcherTimer> _reloadTimers = new(StringComparer.OrdinalIgnoreCase);
     private bool _suppressWatcher;
     private LayoutDocument _layout = new();
 
@@ -41,8 +42,8 @@ public sealed class ConfigStore : IDisposable
         };
 
         _configWatcher = CreateWatcher(ConfigDirectory, OnConfigChanged);
-        _themeWatcher = CreateWatcher(ThemesDirectory, (_, _) => ThemeChanged?.Invoke());
-        _webWidgetWatcher = CreateWatcher(WebWidgetsDirectory, (_, _) => WebWidgetChanged?.Invoke());
+        _themeWatcher = CreateWatcher(ThemesDirectory, (_, _) => Debounce("theme", () => ThemeChanged?.Invoke(), 200));
+        _webWidgetWatcher = CreateWatcher(WebWidgetsDirectory, (_, _) => Debounce("web-widget", () => WebWidgetChanged?.Invoke(), 400));
     }
 
     public event Action<IReadOnlyList<WidgetInstance>>? LayoutChanged;
@@ -167,6 +168,31 @@ public sealed class ConfigStore : IDisposable
         }
     }
 
+    public void SwitchTheme(string themeId)
+    {
+        AppSettings.Theme = themeId;
+        var lines = File.Exists(AppTomlPath) ? File.ReadAllLines(AppTomlPath).ToList() : [];
+        var replaced = false;
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (lines[i].TrimStart().StartsWith("current", StringComparison.OrdinalIgnoreCase))
+            {
+                lines[i] = $"current = \"{themeId}\"";
+                replaced = true;
+                break;
+            }
+        }
+
+        if (!replaced)
+        {
+            lines.Add("");
+            lines.Add("[theme]");
+            lines.Add($"current = \"{themeId}\"");
+        }
+
+        AtomicWrite(AppTomlPath, string.Join(Environment.NewLine, lines));
+    }
+
     private JsonObject LoadWidgetSettings(LayoutWidgetItem item)
     {
         if (string.IsNullOrWhiteSpace(item.SettingsRef))
@@ -198,36 +224,64 @@ public sealed class ConfigStore : IDisposable
             return;
         }
 
-        _dispatcher.BeginInvoke(() =>
+        _ = _dispatcher.BeginInvoke(() =>
         {
             if (Path.GetFileName(e.FullPath).Equals("layout.json", StringComparison.OrdinalIgnoreCase))
             {
-                var next = LoadLayoutDocument();
-                if (next.Widgets.Count > 0)
+                Debounce("layout", () =>
                 {
-                    _layout = next;
-                    LayoutChanged?.Invoke([]);
-                }
+                    var next = LoadLayoutDocument();
+                    if (next.Widgets.Count > 0)
+                    {
+                        _layout = next;
+                        LayoutChanged?.Invoke([]);
+                    }
+                }, 200);
 
                 return;
             }
 
             if (e.FullPath.Contains($"{Path.DirectorySeparatorChar}widgets{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
             {
-                try
+                Debounce($"settings:{e.FullPath}", () =>
                 {
-                    var document = JsonSerializer.Deserialize(File.ReadAllText(e.FullPath), WidgetDeskJsonContext.Default.WidgetSettingsDocument);
-                    if (document is not null)
+                    try
                     {
-                        WidgetSettingsChanged?.Invoke(document.InstanceId, document.Settings);
+                        var document = JsonSerializer.Deserialize(File.ReadAllText(e.FullPath), WidgetDeskJsonContext.Default.WidgetSettingsDocument);
+                        if (document is not null)
+                        {
+                            WidgetSettingsChanged?.Invoke(document.InstanceId, document.Settings);
+                        }
                     }
-                }
-                catch
-                {
-                    // Keep last valid running state.
-                }
+                    catch
+                    {
+                        // Keep last valid running state.
+                    }
+                }, 200);
             }
         });
+    }
+
+    private void Debounce(string key, Action action, int delayMs)
+    {
+        if (!_reloadTimers.TryGetValue(key, out var timer))
+        {
+            timer = new DispatcherTimer(DispatcherPriority.Background, _dispatcher);
+            _reloadTimers[key] = timer;
+        }
+
+        timer.Stop();
+        timer.Interval = TimeSpan.FromMilliseconds(delayMs);
+        timer.Tick -= OnTick;
+        timer.Tick += OnTick;
+        timer.Start();
+
+        void OnTick(object? sender, EventArgs args)
+        {
+            timer.Stop();
+            timer.Tick -= OnTick;
+            action();
+        }
     }
 
     private void ScheduleLayoutSave()
@@ -535,5 +589,9 @@ max_web_widgets = 5
         _themeWatcher.Dispose();
         _webWidgetWatcher.Dispose();
         _saveTimer.Stop();
+        foreach (var timer in _reloadTimers.Values)
+        {
+            timer.Stop();
+        }
     }
 }

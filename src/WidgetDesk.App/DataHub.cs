@@ -21,11 +21,16 @@ public sealed class DataHub : IDisposable
     private readonly Dictionary<string, IDataProvider> _providersByKey = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, SubscriptionGroup> _groups = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DataSnapshot> _cache = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dispatcher _dispatcher;
+    private readonly Action<Action> _post;
 
     public DataHub(Dispatcher dispatcher)
+        : this(action => _ = dispatcher.BeginInvoke(action))
     {
-        _dispatcher = dispatcher;
+    }
+
+    public DataHub(Action<Action> post)
+    {
+        _post = post;
     }
 
     public void RegisterProvider(IDataProvider provider)
@@ -41,14 +46,14 @@ public sealed class DataHub : IDisposable
         if (!_providersByKey.TryGetValue(key, out var provider))
         {
             var error = new DataSnapshot(key, null, DateTimeOffset.Now, DataFreshness.Error, "DataHub", "ProviderUnavailable");
-            _dispatcher.BeginInvoke(() => onSnapshot(error));
+            _post(() => onSnapshot(error));
             return new EmptySubscription(key);
         }
 
         var groupKey = CreateGroupKey(key, parameters);
         if (!_groups.TryGetValue(groupKey, out var group))
         {
-            group = new SubscriptionGroup(provider, key, parameters, _dispatcher, snapshot =>
+            group = new SubscriptionGroup(provider, key, parameters, _post, snapshot =>
             {
                 _cache[key] = snapshot;
             });
@@ -89,20 +94,21 @@ public sealed class DataHub : IDisposable
         private readonly IDataProvider _provider;
         private readonly string _key;
         private readonly JsonObject _parameters;
-        private readonly Dispatcher _dispatcher;
+        private readonly Action<Action> _post;
         private readonly Action<DataSnapshot> _onCache;
         private readonly List<Action<DataSnapshot>> _subscribers = [];
         private readonly CancellationTokenSource _cts = new();
         private readonly object _gate = new();
+        private bool _started;
+        private DataSnapshot? _latest;
 
-        public SubscriptionGroup(IDataProvider provider, string key, JsonObject parameters, Dispatcher dispatcher, Action<DataSnapshot> onCache)
+        public SubscriptionGroup(IDataProvider provider, string key, JsonObject parameters, Action<Action> post, Action<DataSnapshot> onCache)
         {
             _provider = provider;
             _key = key;
             _parameters = parameters;
-            _dispatcher = dispatcher;
+            _post = post;
             _onCache = onCache;
-            _ = RunAsync();
         }
 
         public int Count
@@ -118,9 +124,21 @@ public sealed class DataHub : IDisposable
 
         public IDataSubscription Add(Action<DataSnapshot> subscriber, Action onEmpty)
         {
+            DataSnapshot? latest;
             lock (_gate)
             {
                 _subscribers.Add(subscriber);
+                latest = _latest;
+                if (!_started)
+                {
+                    _started = true;
+                    _ = RunAsync();
+                }
+            }
+
+            if (latest is not null)
+            {
+                _post(() => subscriber(latest));
             }
 
             return new DataSubscription(_key, () =>
@@ -156,12 +174,13 @@ public sealed class DataHub : IDisposable
                 List<Action<DataSnapshot>> subscribers;
                 lock (_gate)
                 {
+                    _latest = snapshot;
                     subscribers = [.. _subscribers];
                 }
 
                 foreach (var subscriber in subscribers)
                 {
-                    _ = _dispatcher.BeginInvoke(() => subscriber(snapshot));
+                    _post(() => subscriber(snapshot));
                 }
 
                 try

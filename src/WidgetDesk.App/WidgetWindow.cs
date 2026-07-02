@@ -12,6 +12,7 @@ public sealed class WidgetWindow : Window
     private const int GwlExStyle = -20;
     private const int WsExTransparent = 0x00000020;
     private const int WsExToolWindow = 0x00000080;
+    private const int WsExNoActivate = 0x08000000;
     private readonly Border _editOverlay = new();
     private readonly Grid _root = new();
     private readonly WidgetInstance _instance;
@@ -28,6 +29,7 @@ public sealed class WidgetWindow : Window
         AllowsTransparency = true;
         Background = Brushes.Transparent;
         ShowInTaskbar = false;
+        ShowActivated = false;
         Topmost = false;
         ResizeMode = ResizeMode.NoResize;
         SizeToContent = SizeToContent.Manual;
@@ -142,7 +144,7 @@ public sealed class WidgetWindow : Window
         var style = GetWindowLong(helper.Handle, GwlExStyle);
         var shouldClickThrough = !_isEditMode && _instance.InteractionMode == WidgetInteractionMode.Passive;
         style = shouldClickThrough ? style | WsExTransparent : style & ~WsExTransparent;
-        SetWindowLong(helper.Handle, GwlExStyle, style | WsExToolWindow);
+        SetWindowLong(helper.Handle, GwlExStyle, style | WsExToolWindow | WsExNoActivate);
     }
 
     private void HideFromAltTab()
@@ -154,7 +156,7 @@ public sealed class WidgetWindow : Window
         }
 
         var style = GetWindowLong(helper.Handle, GwlExStyle);
-        SetWindowLong(helper.Handle, GwlExStyle, style | WsExToolWindow);
+        SetWindowLong(helper.Handle, GwlExStyle, style | WsExToolWindow | WsExNoActivate);
     }
 
     protected override async void OnClosed(EventArgs e)

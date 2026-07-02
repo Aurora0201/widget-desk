@@ -7,6 +7,7 @@ namespace WidgetDesk.App;
 public sealed class AppHost : IDisposable
 {
     private readonly Forms.NotifyIcon _trayIcon = new();
+    private ManagerWindow? _managerWindow;
     private ConfigStore? _configStore;
     private PluginHost? _pluginHost;
     private DataHub? _dataHub;
@@ -15,6 +16,9 @@ public sealed class AppHost : IDisposable
     private bool _disposed;
 
     public ThemeEngine ThemeEngine { get; private set; } = null!;
+    public bool IsEditMode => _runtime?.IsEditMode ?? false;
+    public string CurrentThemeId => ThemeEngine.Current.Id;
+    public string ConfigDirectory => _configStore?.ConfigDirectory ?? "";
 
     public async Task StartAsync()
     {
@@ -68,18 +72,15 @@ public sealed class AppHost : IDisposable
         var menu = new Forms.ContextMenuStrip();
         var toggle = new Forms.ToolStripMenuItem("Toggle edit mode");
         toggle.Click += (_, _) => _runtime?.ToggleEditMode();
+        var manager = new Forms.ToolStripMenuItem("Open manager");
+        manager.Click += (_, _) => ShowManager();
         var openConfig = new Forms.ToolStripMenuItem("Open config folder");
-        openConfig.Click += (_, _) =>
-        {
-            if (_configStore is not null)
-            {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_configStore.ConfigDirectory) { UseShellExecute = true });
-            }
-        };
+        openConfig.Click += (_, _) => OpenConfigFolder();
         var exit = new Forms.ToolStripMenuItem("Exit");
         exit.Click += (_, _) => Application.Current.Shutdown();
 
         menu.Items.Add(toggle);
+        menu.Items.Add(manager);
         menu.Items.Add(openConfig);
         menu.Items.Add(exit);
 
@@ -87,14 +88,57 @@ public sealed class AppHost : IDisposable
         _trayIcon.Icon = System.Drawing.SystemIcons.Application;
         _trayIcon.ContextMenuStrip = menu;
         _trayIcon.Visible = _configStore?.AppSettings.ShowTrayIcon ?? true;
-        _trayIcon.DoubleClick += (_, _) => _runtime?.ToggleEditMode();
+        _trayIcon.DoubleClick += (_, _) => ShowManager();
     }
 
-    private async Task WriteValidationReportAsync()
+    public void ShowManager()
+    {
+        if (_managerWindow is null || !_managerWindow.IsLoaded)
+        {
+            _managerWindow = new ManagerWindow(this);
+            _managerWindow.Closed += (_, _) => _managerWindow = null;
+            _managerWindow.Show();
+            return;
+        }
+
+        _managerWindow.Activate();
+    }
+
+    public void ToggleEditMode() => _runtime?.ToggleEditMode();
+
+    public async Task ReloadLayoutAsync()
+    {
+        if (_runtime is not null)
+        {
+            await _runtime.ReloadLayoutAsync();
+        }
+    }
+
+    public async Task SwitchThemeAsync(string themeId)
+    {
+        if (_configStore is null || _runtime is null)
+        {
+            return;
+        }
+
+        _configStore.SwitchTheme(themeId);
+        ThemeEngine.Reload();
+        await _runtime.ApplyThemeAsync(ThemeEngine.Current);
+    }
+
+    public void OpenConfigFolder()
+    {
+        if (_configStore is not null)
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_configStore.ConfigDirectory) { UseShellExecute = true });
+        }
+    }
+
+    public async Task<string> WriteValidationReportAsync()
     {
         if (_configStore is null)
         {
-            return;
+            return "";
         }
 
         var reportPath = Path.Combine(_configStore.ConfigDirectory, "validation-report.md");
@@ -113,6 +157,7 @@ public sealed class AppHost : IDisposable
 - Idle CPU sample: {idleCpu}
 """;
         await File.WriteAllTextAsync(reportPath, report);
+        return reportPath;
     }
 
     public void Dispose()
@@ -125,6 +170,7 @@ public sealed class AppHost : IDisposable
         _disposed = true;
         _trayIcon.Visible = false;
         _trayIcon.Dispose();
+        _managerWindow?.Close();
         _runtime?.Dispose();
         _dataHub?.Dispose();
         _configStore?.Dispose();
