@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "instanceId": "launcher-main",
+  "widgetType": "core.launcher",
+  "settings": {
+    "items": "notepad|calc|explorer"
+  },
+  "themeOverrides": {}
+}

@@ -2,6 +2,8 @@
 
 These are tracer-bullet slices. Each issue should leave the app more demoable than before.
 
+Current implementation status: all nine slices have an initial working implementation in `src/WidgetDesk.App`.
+
 ## 1. Create The Multi-Window Runtime Spike
 
 ## What to build
@@ -10,12 +12,12 @@ Create a WPF application that can show multiple transparent widget windows, togg
 
 ## Acceptance criteria
 
-- [ ] The app can show at least three transparent borderless widget windows.
-- [ ] A tray or keyboard-accessible command toggles edit mode and display mode.
-- [ ] Windows can be dragged in edit mode.
-- [ ] Passive windows click through in display mode.
-- [ ] Window bounds persist to `layout.json` and restore on restart.
-- [ ] Idle CPU is measured and recorded.
+- [x] The app can show at least three transparent borderless widget windows.
+- [x] A tray or keyboard-accessible command toggles edit mode and display mode.
+- [x] Windows can be dragged in edit mode.
+- [x] Passive windows click through in display mode.
+- [x] Window bounds persist to `layout.json` and restore on restart.
+- [x] Idle CPU is measured and recorded.
 
 ## Blocked by
 
@@ -29,11 +31,11 @@ Replace spike-only windows with the first real WidgetDefinition -> WidgetInstanc
 
 ## Acceptance criteria
 
-- [ ] `layout.json` declares a `core.clock` instance.
-- [ ] WidgetRuntime resolves the widget definition and creates the instance.
-- [ ] WindowManager creates the window through the runtime path.
-- [ ] ClockRenderer subscribes to `time.now` through DataHub.
-- [ ] The clock updates without owning a private timer.
+- [x] `layout.json` declares a `core.clock` instance.
+- [x] WidgetRuntime resolves the widget definition and creates the instance.
+- [x] WindowManager creates the window through the runtime path.
+- [x] ClockRenderer subscribes to `time.now` through DataHub.
+- [x] The clock updates without owning a private timer.
 
 ## Blocked by
 
@@ -47,11 +49,11 @@ Create the first DataHub implementation with provider registration, snapshot del
 
 ## Acceptance criteria
 
-- [ ] Providers can register supported data keys.
-- [ ] Multiple subscribers to the same key and parameters share one provider watcher.
-- [ ] DataSnapshot includes value, timestamp, freshness, source, and error.
-- [ ] Unsubscribing releases subscribers and eventually stops unused provider watchers.
-- [ ] WPF renderers can subscribe and dispose cleanly.
+- [x] Providers can register supported data keys.
+- [x] Multiple subscribers to the same key and parameters share one provider watcher.
+- [x] DataSnapshot includes value, timestamp, freshness, source, and error.
+- [x] Unsubscribing releases subscribers and eventually stops unused provider watchers.
+- [x] WPF renderers can subscribe and dispose cleanly.
 
 ## Blocked by
 
@@ -65,12 +67,12 @@ Add WebView2 as a renderer option by loading a local weather widget page and del
 
 ## Acceptance criteria
 
-- [ ] `layout.json` can declare a WebView2-rendered `core.weather` instance.
-- [ ] WebView2 loads a local widget entry file.
-- [ ] The web page sends a ready message.
-- [ ] Runtime sends initialization data to the page.
-- [ ] WebBridge supports `data.subscribe` for mock `weather.current`.
-- [ ] Web content updates from a runtime-pushed data event.
+- [x] `layout.json` can declare a WebView2-rendered `core.weather` instance.
+- [x] WebView2 loads a local widget entry file.
+- [x] The web page sends a ready message.
+- [x] Runtime sends initialization data to the page.
+- [x] WebBridge supports `data.subscribe` for mock `weather.current`.
+- [x] Web content updates from a runtime-pushed data event.
 
 ## Blocked by
 
@@ -84,11 +86,11 @@ Add ThemeEngine with design-token loading and outputs for WPF resources and Web 
 
 ## Acceptance criteria
 
-- [ ] A theme file resolves into a ResolvedTheme.
-- [ ] WPF widgets consume theme values through ResourceDictionary.
-- [ ] Web widgets receive CSS variables through WebBridge.
-- [ ] Theme hot reload updates both WPF and WebView2 widgets.
-- [ ] Invalid theme changes keep the previous valid theme.
+- [x] A theme file resolves into a ResolvedTheme.
+- [x] WPF widgets consume theme values through ResourceDictionary.
+- [x] Web widgets receive CSS variables through WebBridge.
+- [x] Theme hot reload updates both WPF and WebView2 widgets.
+- [x] Invalid theme changes keep the previous valid theme.
 
 ## Blocked by
 
@@ -102,11 +104,11 @@ Implement responsibility-split config files with validation, semantic hot reload
 
 ## Acceptance criteria
 
-- [ ] `app.toml`, `layout.json`, and `widgets/*.json` load separately.
-- [ ] Layout diff can add, remove, move, resize, and renderer-swap widgets.
-- [ ] Widget settings changes update renderers without full runtime rebuild.
-- [ ] Runtime writes do not trigger reload loops.
-- [ ] Invalid config preserves the last valid running state.
+- [x] `app.toml`, `layout.json`, and `widgets/*.json` load separately.
+- [x] Layout diff can add, remove, move, resize, and renderer-swap widgets.
+- [x] Widget settings changes update renderers without full runtime rebuild.
+- [x] Runtime writes do not trigger reload loops.
+- [x] Invalid config preserves the last valid running state.
 
 ## Blocked by
 
@@ -120,10 +122,10 @@ Move built-in widget, renderer, data provider, action, and theme registration be
 
 ## Acceptance criteria
 
-- [ ] Built-in widgets register through BuiltinWidgetsPlugin.
-- [ ] WidgetRuntime resolves widget types through WidgetRegistry.
-- [ ] RendererRegistry, DataProviderRegistry, ActionRegistry, and ThemeRegistry are populated through plugin registration.
-- [ ] Disabling a built-in capability produces a controlled missing-widget or unavailable-provider state.
+- [x] Built-in widgets register through BuiltinWidgetsPlugin.
+- [x] WidgetRuntime resolves widget types through WidgetRegistry.
+- [x] RendererRegistry, DataProviderRegistry, ActionRegistry, and ThemeRegistry are populated through plugin registration.
+- [x] Disabling a built-in capability produces a controlled missing-widget or unavailable-provider state.
 
 ## Blocked by
 
@@ -137,11 +139,11 @@ Deliver the first useful widget set: clock, performance monitor, launcher, weath
 
 ## Acceptance criteria
 
-- [ ] Clock, performance, launcher, weather, and calendar can be placed together.
-- [ ] Each widget has per-instance settings.
-- [ ] Each widget follows its declared interaction mode.
-- [ ] Widgets share layout persistence and theme behavior.
-- [ ] Widget failures are isolated to the affected instance.
+- [x] Clock, performance, launcher, weather, and calendar can be placed together.
+- [x] Each widget has per-instance settings.
+- [x] Each widget follows its declared interaction mode.
+- [x] Widgets share layout persistence and theme behavior.
+- [x] Widget failures are isolated to the affected instance.
 
 ## Blocked by
 
@@ -155,11 +157,11 @@ Support local Web Widget packages with manifests, validated permissions, local a
 
 ## Acceptance criteria
 
-- [ ] `widgets/*/widget.json` manifests are discovered and validated.
-- [ ] Local web assets load without arbitrary external navigation.
-- [ ] Web widgets can request allowed data through the SDK.
-- [ ] Denied data or action requests return structured errors.
-- [ ] Web widget hot reload works during development.
+- [x] `widgets/*/widget.json` manifests are discovered and validated.
+- [x] Local web assets load without arbitrary external navigation.
+- [x] Web widgets can request allowed data through the SDK.
+- [x] Denied data or action requests return structured errors.
+- [x] Web widget hot reload works during development.
 
 ## Blocked by
 

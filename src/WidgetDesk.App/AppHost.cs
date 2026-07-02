@@ -1,0 +1,132 @@
+using System.IO;
+using System.Windows;
+using Forms = System.Windows.Forms;
+
+namespace WidgetDesk.App;
+
+public sealed class AppHost : IDisposable
+{
+    private readonly Forms.NotifyIcon _trayIcon = new();
+    private ConfigStore? _configStore;
+    private PluginHost? _pluginHost;
+    private DataHub? _dataHub;
+    private WidgetRuntime? _runtime;
+    private ActionService? _actionService;
+    private bool _disposed;
+
+    public ThemeEngine ThemeEngine { get; private set; } = null!;
+
+    public async Task StartAsync()
+    {
+        Application.Current.Properties["Host"] = this;
+
+        var baseDirectory = AppContext.BaseDirectory;
+        _configStore = new ConfigStore(baseDirectory, Application.Current.Dispatcher);
+        _pluginHost = new PluginHost();
+        _pluginHost.RegisterBuiltIns(_configStore);
+
+        _dataHub = new DataHub(Application.Current.Dispatcher);
+        foreach (var provider in _pluginHost.DataProviders)
+        {
+            _dataHub.RegisterProvider(provider);
+        }
+
+        _actionService = new ActionService();
+        foreach (var registrar in _pluginHost.ActionRegistrars)
+        {
+            registrar(_actionService);
+        }
+
+        ThemeEngine = new ThemeEngine(_configStore);
+        ThemeEngine.ApplyToApplicationResources();
+
+        _runtime = new WidgetRuntime(_configStore, _pluginHost, _dataHub, ThemeEngine, _actionService, Application.Current.Dispatcher);
+
+        _configStore.LayoutChanged += async _ => await _runtime.ReloadLayoutAsync();
+        _configStore.WidgetSettingsChanged += async (id, settings) => await _runtime.UpdateSettingsAsync(id, settings);
+        _configStore.ThemeChanged += async () =>
+        {
+            ThemeEngine.Reload();
+            await _runtime.ApplyThemeAsync(ThemeEngine.Current);
+        };
+        _configStore.WebWidgetChanged += async () => await _runtime.RestartAsync();
+        ThemeEngine.ThemeChanged += async theme =>
+        {
+            if (_runtime is not null)
+            {
+                await _runtime.ApplyThemeAsync(theme);
+            }
+        };
+
+        ConfigureTray();
+        await _runtime.StartAsync();
+        await WriteValidationReportAsync();
+    }
+
+    private void ConfigureTray()
+    {
+        var menu = new Forms.ContextMenuStrip();
+        var toggle = new Forms.ToolStripMenuItem("Toggle edit mode");
+        toggle.Click += (_, _) => _runtime?.ToggleEditMode();
+        var openConfig = new Forms.ToolStripMenuItem("Open config folder");
+        openConfig.Click += (_, _) =>
+        {
+            if (_configStore is not null)
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_configStore.ConfigDirectory) { UseShellExecute = true });
+            }
+        };
+        var exit = new Forms.ToolStripMenuItem("Exit");
+        exit.Click += (_, _) => Application.Current.Shutdown();
+
+        menu.Items.Add(toggle);
+        menu.Items.Add(openConfig);
+        menu.Items.Add(exit);
+
+        _trayIcon.Text = "WidgetDesk";
+        _trayIcon.Icon = System.Drawing.SystemIcons.Application;
+        _trayIcon.ContextMenuStrip = menu;
+        _trayIcon.Visible = _configStore?.AppSettings.ShowTrayIcon ?? true;
+        _trayIcon.DoubleClick += (_, _) => _runtime?.ToggleEditMode();
+    }
+
+    private async Task WriteValidationReportAsync()
+    {
+        if (_configStore is null)
+        {
+            return;
+        }
+
+        var reportPath = Path.Combine(_configStore.ConfigDirectory, "validation-report.md");
+        var idleCpu = await new IdleCpuSampler().MeasureAsync();
+        var report = $"""
+# WidgetDesk Runtime Validation
+
+- Generated: {DateTimeOffset.Now:O}
+- WPF transparent windows: configured through `layout.json`
+- Edit/display toggle: tray menu and tray double-click
+- Layout persistence: `layout.json` with debounced atomic writes
+- DataHub providers: time, performance, weather, calendar, launcher
+- WebView2 renderer: local `core.weather` package
+- ThemeEngine: WPF resources and Web CSS variables
+- PluginHost: built-in widgets registered through registries
+- Idle CPU sample: {idleCpu}
+""";
+        await File.WriteAllTextAsync(reportPath, report);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _trayIcon.Visible = false;
+        _trayIcon.Dispose();
+        _runtime?.Dispose();
+        _dataHub?.Dispose();
+        _configStore?.Dispose();
+    }
+}

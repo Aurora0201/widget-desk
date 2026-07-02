@@ -1,0 +1,195 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Windows;
+using WpfSize = System.Windows.Size;
+
+namespace WidgetDesk.App;
+
+public enum WidgetInteractionMode
+{
+    Passive,
+    Interactive
+}
+
+public enum WidgetInstanceState
+{
+    Configured,
+    Resolved,
+    Creating,
+    Running,
+    Reloading,
+    Disabled,
+    Disposed,
+    Failed
+}
+
+public enum DataFreshness
+{
+    Fresh,
+    Stale,
+    Loading,
+    Error
+}
+
+public sealed record WidgetDefinition(
+    string Id,
+    string Name,
+    string DefaultRenderer,
+    WpfSize DefaultSize,
+    WidgetInteractionMode DefaultInteractionMode,
+    bool CanResize,
+    IReadOnlyList<string> RequiredDataKeys,
+    IReadOnlyList<string> Permissions);
+
+public sealed class WidgetInstance
+{
+    public required string InstanceId { get; init; }
+    public required string WidgetType { get; init; }
+    public required string Renderer { get; set; }
+    public bool Enabled { get; set; } = true;
+    public Rect Bounds { get; set; }
+    public bool Locked { get; set; }
+    public WidgetInteractionMode InteractionMode { get; set; }
+    public string? SettingsRef { get; set; }
+    public JsonObject Settings { get; set; } = new();
+    public WidgetInstanceState State { get; set; } = WidgetInstanceState.Configured;
+}
+
+public sealed class LayoutDocument
+{
+    public int Version { get; set; } = 1;
+    public string Name { get; set; } = "default";
+    public List<LayoutWidgetItem> Widgets { get; set; } = [];
+}
+
+public sealed class LayoutWidgetItem
+{
+    public string InstanceId { get; set; } = "";
+    public string WidgetType { get; set; } = "";
+    public string Renderer { get; set; } = "";
+    public bool Enabled { get; set; } = true;
+    public WidgetBounds Bounds { get; set; } = new();
+    public bool Locked { get; set; }
+    public string InteractionMode { get; set; } = "Passive";
+    public string? SettingsRef { get; set; }
+}
+
+public sealed class WidgetBounds
+{
+    public double X { get; set; }
+    public double Y { get; set; }
+    public double Width { get; set; }
+    public double Height { get; set; }
+
+    public Rect ToRect() => new(X, Y, Width, Height);
+
+    public static WidgetBounds FromRect(Rect rect) => new()
+    {
+        X = Math.Round(rect.X),
+        Y = Math.Round(rect.Y),
+        Width = Math.Round(rect.Width),
+        Height = Math.Round(rect.Height)
+    };
+}
+
+public sealed class WidgetSettingsDocument
+{
+    public int Version { get; set; } = 1;
+    public string InstanceId { get; set; } = "";
+    public string WidgetType { get; set; } = "";
+    public JsonObject Settings { get; set; } = new();
+    public JsonObject ThemeOverrides { get; set; } = new();
+}
+
+public sealed class AppSettings
+{
+    public string Theme { get; set; } = "macos-glass";
+    public bool EnableHotReload { get; set; } = true;
+    public bool ShowTrayIcon { get; set; } = true;
+    public int SaveDebounceMs { get; set; } = 500;
+    public int MaxWebWidgets { get; set; } = 5;
+}
+
+public sealed record DataSnapshot(
+    string Key,
+    object? Value,
+    DateTimeOffset Timestamp,
+    DataFreshness Freshness,
+    string Source,
+    string? Error = null);
+
+public sealed record WidgetRuntimeContext(
+    WidgetInstance Instance,
+    WidgetDefinition? Definition,
+    ConfigStore ConfigStore,
+    DataHub DataHub,
+    ThemeEngine ThemeEngine,
+    ActionService ActionService);
+
+public sealed class ResolvedTheme
+{
+    public string Id { get; init; } = "macos-glass";
+    public Dictionary<string, string> Tokens { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public string Get(string key, string fallback) =>
+        Tokens.TryGetValue(key, out var value) ? value : fallback;
+}
+
+public sealed class WebWidgetManifest
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Version { get; set; } = "0.1.0";
+    public string Renderer { get; set; } = "webview2";
+    public string Entry { get; set; } = "";
+    public WidgetBounds DefaultSize { get; set; } = new() { Width = 320, Height = 220 };
+    public List<string> Permissions { get; set; } = [];
+    public List<string> Data { get; set; } = [];
+}
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true)]
+[JsonSerializable(typeof(LayoutDocument))]
+[JsonSerializable(typeof(WidgetSettingsDocument))]
+[JsonSerializable(typeof(WebWidgetManifest))]
+[JsonSerializable(typeof(Dictionary<string, string>))]
+public partial class WidgetDeskJsonContext : JsonSerializerContext;
+
+public sealed class JsonObject : Dictionary<string, object?>
+{
+    public JsonObject() : base(StringComparer.OrdinalIgnoreCase)
+    {
+    }
+
+    public string GetString(string key, string fallback = "") =>
+        TryGetValue(key, out var value) ? value?.ToString() ?? fallback : fallback;
+
+    public bool GetBool(string key, bool fallback = false)
+    {
+        if (!TryGetValue(key, out var value) || value is null)
+        {
+            return fallback;
+        }
+
+        return value switch
+        {
+            bool boolean => boolean,
+            JsonElement element when element.ValueKind is JsonValueKind.True or JsonValueKind.False => element.GetBoolean(),
+            _ => bool.TryParse(value.ToString(), out var parsed) ? parsed : fallback
+        };
+    }
+
+    public int GetInt(string key, int fallback = 0)
+    {
+        if (!TryGetValue(key, out var value) || value is null)
+        {
+            return fallback;
+        }
+
+        return value switch
+        {
+            int number => number,
+            JsonElement element when element.ValueKind == JsonValueKind.Number => element.GetInt32(),
+            _ => int.TryParse(value.ToString(), out var parsed) ? parsed : fallback
+        };
+    }
+}

@@ -1,0 +1,11 @@
+﻿{
+  "color.background.card": "#F2F6F7F9",
+  "color.background.card.alt": "#FFFFFFFF",
+  "color.text.primary": "#FF15171A",
+  "color.text.secondary": "#FF5D6673",
+  "color.border.card": "#22000000",
+  "color.accent": "#FF116D6E",
+  "radius.card": "12",
+  "shadow.card": "0",
+  "font.family": "Segoe UI"
+}

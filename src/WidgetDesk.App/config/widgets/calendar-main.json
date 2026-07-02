@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "instanceId": "calendar-main",
+  "widgetType": "core.calendar",
+  "settings": {
+    "weeks": 5
+  },
+  "themeOverrides": {}
+}

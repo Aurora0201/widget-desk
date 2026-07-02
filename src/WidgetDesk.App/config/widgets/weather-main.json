@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "instanceId": "weather-main",
+  "widgetType": "core.weather",
+  "settings": {
+    "location": "Shanghai",
+    "unit": "metric"
+  },
+  "themeOverrides": {}
+}

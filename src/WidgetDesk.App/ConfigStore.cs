@@ -1,0 +1,539 @@
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Threading;
+
+namespace WidgetDesk.App;
+
+public sealed class ConfigStore : IDisposable
+{
+    private readonly string _baseDirectory;
+    private readonly Dispatcher _dispatcher;
+    private readonly FileSystemWatcher _configWatcher;
+    private readonly FileSystemWatcher _themeWatcher;
+    private readonly FileSystemWatcher _webWidgetWatcher;
+    private readonly DispatcherTimer _saveTimer;
+    private bool _suppressWatcher;
+    private LayoutDocument _layout = new();
+
+    public ConfigStore(string baseDirectory, Dispatcher dispatcher)
+    {
+        _baseDirectory = baseDirectory;
+        _dispatcher = dispatcher;
+        Directory.CreateDirectory(ConfigDirectory);
+        Directory.CreateDirectory(WidgetsDirectory);
+        Directory.CreateDirectory(ThemesDirectory);
+        Directory.CreateDirectory(WebWidgetsDirectory);
+
+        EnsureDefaultFiles();
+        AppSettings = LoadAppSettings();
+        _layout = LoadLayoutDocument();
+
+        _saveTimer = new DispatcherTimer(DispatcherPriority.Background, dispatcher)
+        {
+            Interval = TimeSpan.FromMilliseconds(AppSettings.SaveDebounceMs)
+        };
+        _saveTimer.Tick += (_, _) =>
+        {
+            _saveTimer.Stop();
+            SaveLayoutNow();
+        };
+
+        _configWatcher = CreateWatcher(ConfigDirectory, OnConfigChanged);
+        _themeWatcher = CreateWatcher(ThemesDirectory, (_, _) => ThemeChanged?.Invoke());
+        _webWidgetWatcher = CreateWatcher(WebWidgetsDirectory, (_, _) => WebWidgetChanged?.Invoke());
+    }
+
+    public event Action<IReadOnlyList<WidgetInstance>>? LayoutChanged;
+    public event Action<string, JsonObject>? WidgetSettingsChanged;
+    public event Action? ThemeChanged;
+    public event Action? WebWidgetChanged;
+
+    public string ConfigDirectory => Path.Combine(_baseDirectory, "config");
+    public string WidgetsDirectory => Path.Combine(ConfigDirectory, "widgets");
+    public string ThemesDirectory => Path.Combine(_baseDirectory, "themes");
+    public string WebWidgetsDirectory => Path.Combine(_baseDirectory, "widgets");
+    public string LayoutPath => Path.Combine(ConfigDirectory, "layout.json");
+    public string AppTomlPath => Path.Combine(ConfigDirectory, "app.toml");
+    public string PluginsPath => Path.Combine(ConfigDirectory, "plugins.json");
+    public AppSettings AppSettings { get; private set; }
+
+    public IReadOnlyList<WidgetInstance> LoadWidgetInstances(IReadOnlyDictionary<string, WidgetDefinition> definitions)
+    {
+        var instances = new List<WidgetInstance>();
+
+        foreach (var item in _layout.Widgets.Where(widget => widget.Enabled))
+        {
+            definitions.TryGetValue(item.WidgetType, out var definition);
+            var renderer = string.IsNullOrWhiteSpace(item.Renderer)
+                ? definition?.DefaultRenderer ?? "wpf"
+                : item.Renderer;
+            var rect = item.Bounds.Width <= 0 || item.Bounds.Height <= 0
+                ? new Rect(80, 80, definition?.DefaultSize.Width ?? 280, definition?.DefaultSize.Height ?? 140)
+                : item.Bounds.ToRect();
+
+            var mode = Enum.TryParse<WidgetInteractionMode>(item.InteractionMode, true, out var parsedMode)
+                ? parsedMode
+                : definition?.DefaultInteractionMode ?? WidgetInteractionMode.Passive;
+
+            instances.Add(new WidgetInstance
+            {
+                InstanceId = item.InstanceId,
+                WidgetType = item.WidgetType,
+                Renderer = renderer,
+                Enabled = item.Enabled,
+                Bounds = rect,
+                Locked = item.Locked,
+                InteractionMode = mode,
+                SettingsRef = item.SettingsRef,
+                Settings = LoadWidgetSettings(item)
+            });
+        }
+
+        return instances;
+    }
+
+    public void UpdateBounds(string instanceId, Rect bounds)
+    {
+        var item = _layout.Widgets.FirstOrDefault(widget => widget.InstanceId == instanceId);
+        if (item is null)
+        {
+            return;
+        }
+
+        item.Bounds = WidgetBounds.FromRect(bounds);
+        ScheduleLayoutSave();
+    }
+
+    public void UpdateInteraction(string instanceId, WidgetInteractionMode mode)
+    {
+        var item = _layout.Widgets.FirstOrDefault(widget => widget.InstanceId == instanceId);
+        if (item is null)
+        {
+            return;
+        }
+
+        item.InteractionMode = mode.ToString();
+        ScheduleLayoutSave();
+    }
+
+    public string ResolveWebWidgetEntry(string widgetType)
+    {
+        var manifestPath = Directory
+            .EnumerateFiles(WebWidgetsDirectory, "widget.json", SearchOption.AllDirectories)
+            .FirstOrDefault(path =>
+            {
+                var manifest = LoadWebWidgetManifest(path);
+                return manifest?.Id.Equals(widgetType, StringComparison.OrdinalIgnoreCase) == true;
+            });
+
+        if (manifestPath is null)
+        {
+            return "";
+        }
+
+        var manifest = LoadWebWidgetManifest(manifestPath);
+        return manifest is null ? "" : Path.Combine(Path.GetDirectoryName(manifestPath)!, manifest.Entry);
+    }
+
+    public IReadOnlyList<WebWidgetManifest> LoadWebWidgetManifests()
+    {
+        return Directory
+            .EnumerateFiles(WebWidgetsDirectory, "widget.json", SearchOption.AllDirectories)
+            .Select(LoadWebWidgetManifest)
+            .Where(manifest => manifest is not null)
+            .Cast<WebWidgetManifest>()
+            .ToList();
+    }
+
+    public ResolvedTheme LoadTheme(string themeId)
+    {
+        var path = Path.Combine(ThemesDirectory, $"{themeId}.json");
+        if (!File.Exists(path))
+        {
+            path = Path.Combine(ThemesDirectory, "macos-glass.json");
+        }
+
+        try
+        {
+            var tokens = JsonSerializer.Deserialize(File.ReadAllText(path), WidgetDeskJsonContext.Default.DictionaryStringString)
+                ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            return new ResolvedTheme { Id = Path.GetFileNameWithoutExtension(path), Tokens = tokens };
+        }
+        catch
+        {
+            return ThemeEngine.DefaultTheme();
+        }
+    }
+
+    private JsonObject LoadWidgetSettings(LayoutWidgetItem item)
+    {
+        if (string.IsNullOrWhiteSpace(item.SettingsRef))
+        {
+            return new JsonObject();
+        }
+
+        var path = Path.Combine(ConfigDirectory, item.SettingsRef.Replace('/', Path.DirectorySeparatorChar));
+        if (!File.Exists(path))
+        {
+            return new JsonObject();
+        }
+
+        try
+        {
+            var document = JsonSerializer.Deserialize(File.ReadAllText(path), WidgetDeskJsonContext.Default.WidgetSettingsDocument);
+            return document?.Settings ?? new JsonObject();
+        }
+        catch
+        {
+            return new JsonObject();
+        }
+    }
+
+    private void OnConfigChanged(object sender, FileSystemEventArgs e)
+    {
+        if (_suppressWatcher || !AppSettings.EnableHotReload)
+        {
+            return;
+        }
+
+        _dispatcher.BeginInvoke(() =>
+        {
+            if (Path.GetFileName(e.FullPath).Equals("layout.json", StringComparison.OrdinalIgnoreCase))
+            {
+                var next = LoadLayoutDocument();
+                if (next.Widgets.Count > 0)
+                {
+                    _layout = next;
+                    LayoutChanged?.Invoke([]);
+                }
+
+                return;
+            }
+
+            if (e.FullPath.Contains($"{Path.DirectorySeparatorChar}widgets{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    var document = JsonSerializer.Deserialize(File.ReadAllText(e.FullPath), WidgetDeskJsonContext.Default.WidgetSettingsDocument);
+                    if (document is not null)
+                    {
+                        WidgetSettingsChanged?.Invoke(document.InstanceId, document.Settings);
+                    }
+                }
+                catch
+                {
+                    // Keep last valid running state.
+                }
+            }
+        });
+    }
+
+    private void ScheduleLayoutSave()
+    {
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    private void SaveLayoutNow()
+    {
+        _suppressWatcher = true;
+        try
+        {
+            var json = JsonSerializer.Serialize(_layout, WidgetDeskJsonContext.Default.LayoutDocument);
+            AtomicWrite(LayoutPath, json);
+        }
+        finally
+        {
+            _ = Task.Delay(250).ContinueWith(_ => _dispatcher.BeginInvoke(() => _suppressWatcher = false));
+        }
+    }
+
+    private LayoutDocument LoadLayoutDocument()
+    {
+        try
+        {
+            return JsonSerializer.Deserialize(File.ReadAllText(LayoutPath), WidgetDeskJsonContext.Default.LayoutDocument) ?? CreateDefaultLayout();
+        }
+        catch
+        {
+            return _layout.Widgets.Count > 0 ? _layout : CreateDefaultLayout();
+        }
+    }
+
+    private AppSettings LoadAppSettings()
+    {
+        var settings = new AppSettings();
+        if (!File.Exists(AppTomlPath))
+        {
+            return settings;
+        }
+
+        foreach (var line in File.ReadLines(AppTomlPath))
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Length == 0 || trimmed.StartsWith('#') || trimmed.StartsWith('['))
+            {
+                continue;
+            }
+
+            var parts = trimmed.Split('=', 2);
+            if (parts.Length != 2)
+            {
+                continue;
+            }
+
+            var key = parts[0].Trim();
+            var value = parts[1].Trim().Trim('"');
+            if (key.Equals("current", StringComparison.OrdinalIgnoreCase))
+            {
+                settings.Theme = value;
+            }
+            else if (key.Equals("enable_hot_reload", StringComparison.OrdinalIgnoreCase))
+            {
+                settings.EnableHotReload = value.Equals("true", StringComparison.OrdinalIgnoreCase);
+            }
+            else if (key.Equals("show_tray_icon", StringComparison.OrdinalIgnoreCase))
+            {
+                settings.ShowTrayIcon = value.Equals("true", StringComparison.OrdinalIgnoreCase);
+            }
+            else if (key.Equals("save_debounce_ms", StringComparison.OrdinalIgnoreCase) && int.TryParse(value, out var debounce))
+            {
+                settings.SaveDebounceMs = debounce;
+            }
+            else if (key.Equals("max_web_widgets", StringComparison.OrdinalIgnoreCase) && int.TryParse(value, out var maxWebWidgets))
+            {
+                settings.MaxWebWidgets = maxWebWidgets;
+            }
+        }
+
+        return settings;
+    }
+
+    private static WebWidgetManifest? LoadWebWidgetManifest(string path)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize(File.ReadAllText(path), WidgetDeskJsonContext.Default.WebWidgetManifest);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static FileSystemWatcher CreateWatcher(string path, FileSystemEventHandler handler)
+    {
+        var watcher = new FileSystemWatcher(path)
+        {
+            IncludeSubdirectories = true,
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size,
+            EnableRaisingEvents = true
+        };
+        watcher.Changed += handler;
+        watcher.Created += handler;
+        watcher.Deleted += handler;
+        watcher.Renamed += (_, e) => handler(_, e);
+        return watcher;
+    }
+
+    private void EnsureDefaultFiles()
+    {
+        WriteIfMissing(AppTomlPath, """
+version = 1
+
+[app]
+show_tray_icon = true
+enable_hot_reload = true
+
+[layout]
+save_debounce_ms = 500
+
+[theme]
+current = "macos-glass"
+
+[webview2]
+max_web_widgets = 5
+""");
+
+        WriteIfMissing(PluginsPath, """{"version":1,"enabled":["builtin"]}""");
+
+        if (!File.Exists(LayoutPath))
+        {
+            var layout = CreateDefaultLayout();
+            File.WriteAllText(LayoutPath, JsonSerializer.Serialize(layout, WidgetDeskJsonContext.Default.LayoutDocument));
+        }
+
+        WriteSettingsIfMissing("clock-main", "core.clock", new JsonObject { ["showSeconds"] = true });
+        WriteSettingsIfMissing("performance-main", "core.performance", new JsonObject { ["label"] = "System" });
+        WriteSettingsIfMissing("launcher-main", "core.launcher", new JsonObject { ["items"] = "notepad|calc|explorer" });
+        WriteSettingsIfMissing("weather-main", "core.weather", new JsonObject { ["location"] = "Shanghai", ["unit"] = "metric" });
+        WriteSettingsIfMissing("calendar-main", "core.calendar", new JsonObject { ["weeks"] = 5 });
+
+        WriteIfMissing(Path.Combine(ThemesDirectory, "macos-glass.json"), """
+{
+  "color.background.card": "#CC20242C",
+  "color.background.card.alt": "#CC2B3038",
+  "color.text.primary": "#FFF7F8FA",
+  "color.text.secondary": "#FFB8C0CC",
+  "color.border.card": "#40FFFFFF",
+  "color.accent": "#FF7AA2FF",
+  "radius.card": "24",
+  "shadow.card": "0",
+  "font.family": "Segoe UI Variable Display"
+}
+""");
+
+        WriteIfMissing(Path.Combine(ThemesDirectory, "minimal-solid.json"), """
+{
+  "color.background.card": "#F2F6F7F9",
+  "color.background.card.alt": "#FFFFFFFF",
+  "color.text.primary": "#FF15171A",
+  "color.text.secondary": "#FF5D6673",
+  "color.border.card": "#22000000",
+  "color.accent": "#FF116D6E",
+  "radius.card": "12",
+  "shadow.card": "0",
+  "font.family": "Segoe UI"
+}
+""");
+
+        EnsureWeatherPackage();
+    }
+
+    private void EnsureWeatherPackage()
+    {
+        var weatherDir = Path.Combine(WebWidgetsDirectory, "weather-card");
+        Directory.CreateDirectory(weatherDir);
+        Directory.CreateDirectory(Path.Combine(weatherDir, "dist"));
+
+        WriteIfMissing(Path.Combine(weatherDir, "widget.json"), """
+{
+  "id": "core.weather",
+  "name": "Weather",
+  "version": "0.1.0",
+  "renderer": "webview2",
+  "entry": "dist/index.html",
+  "defaultSize": { "x": 0, "y": 0, "width": 360, "height": 220 },
+  "permissions": [ "data.weather.read" ],
+  "data": [ "weather.current" ]
+}
+""");
+
+        WriteIfMissing(Path.Combine(weatherDir, "dist", "index.html"), """
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+  <style>
+    :root { --wd-color-background-card: rgba(32,36,44,.82); --wd-color-text-primary: #f7f8fa; --wd-color-text-secondary: #b8c0cc; --wd-radius-card: 24px; }
+    html, body { margin:0; width:100%; height:100%; background:transparent; color:var(--wd-color-text-primary); font-family:'Segoe UI', sans-serif; overflow:hidden; }
+    .card { box-sizing:border-box; width:100vw; height:100vh; padding:24px; border-radius:var(--wd-radius-card); background:var(--wd-color-background-card); display:flex; flex-direction:column; justify-content:space-between; }
+    .temp { font-size:52px; font-weight:700; line-height:1; }
+    .muted { color:var(--wd-color-text-secondary); font-size:14px; }
+    .condition { font-size:18px; margin-top:8px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div>
+      <div class="muted" id="location">Weather</div>
+      <div class="temp" id="temperature">--</div>
+      <div class="condition" id="condition">Waiting for DataHub</div>
+    </div>
+    <div class="muted" id="updated">WebBridge readying...</div>
+  </div>
+  <script>
+    const pending = new Map();
+    function send(method, params) {
+      const id = 'req-' + Math.random().toString(16).slice(2);
+      chrome.webview.postMessage({ id, type: 'invoke', method, params });
+      return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+    }
+    chrome.webview.addEventListener('message', event => {
+      const message = event.data;
+      if (message.type === 'response' && pending.has(message.id)) {
+        const request = pending.get(message.id);
+        pending.delete(message.id);
+        message.ok ? request.resolve(message.result) : request.reject(message.error);
+      }
+      if (message.type === 'event' && message.event === 'theme.changed') {
+        for (const [key, value] of Object.entries(message.payload.cssVariables || {})) {
+          document.documentElement.style.setProperty(key, value);
+        }
+      }
+      if (message.type === 'event' && message.event === 'data.changed') {
+        const value = message.payload.snapshot.value;
+        document.getElementById('location').textContent = value.location || 'Weather';
+        document.getElementById('temperature').textContent = value.temperature + '°';
+        document.getElementById('condition').textContent = value.condition || '';
+        document.getElementById('updated').textContent = 'Updated ' + new Date(message.payload.snapshot.timestamp).toLocaleTimeString();
+      }
+    });
+    chrome.webview.postMessage({ type: 'ready' });
+    send('data.subscribe', { key: 'weather.current', parameters: { location: 'Shanghai' } }).catch(() => {});
+  </script>
+</body>
+</html>
+""");
+    }
+
+    private static LayoutDocument CreateDefaultLayout() => new()
+    {
+        Widgets =
+        [
+            new LayoutWidgetItem { InstanceId = "clock-main", WidgetType = "core.clock", Renderer = "wpf", Bounds = new WidgetBounds { X = 80, Y = 80, Width = 320, Height = 150 }, InteractionMode = "Passive", SettingsRef = "widgets/clock-main.json" },
+            new LayoutWidgetItem { InstanceId = "performance-main", WidgetType = "core.performance", Renderer = "wpf", Bounds = new WidgetBounds { X = 430, Y = 80, Width = 280, Height = 180 }, InteractionMode = "Passive", SettingsRef = "widgets/performance-main.json" },
+            new LayoutWidgetItem { InstanceId = "launcher-main", WidgetType = "core.launcher", Renderer = "wpf", Bounds = new WidgetBounds { X = 80, Y = 260, Width = 320, Height = 120 }, InteractionMode = "Interactive", SettingsRef = "widgets/launcher-main.json" },
+            new LayoutWidgetItem { InstanceId = "weather-main", WidgetType = "core.weather", Renderer = "webview2", Bounds = new WidgetBounds { X = 430, Y = 290, Width = 360, Height = 220 }, InteractionMode = "Passive", SettingsRef = "widgets/weather-main.json" },
+            new LayoutWidgetItem { InstanceId = "calendar-main", WidgetType = "core.calendar", Renderer = "wpf", Bounds = new WidgetBounds { X = 820, Y = 80, Width = 360, Height = 340 }, InteractionMode = "Interactive", SettingsRef = "widgets/calendar-main.json" }
+        ]
+    };
+
+    private void WriteSettingsIfMissing(string instanceId, string widgetType, JsonObject settings)
+    {
+        var path = Path.Combine(WidgetsDirectory, $"{instanceId}.json");
+        if (File.Exists(path))
+        {
+            return;
+        }
+
+        var document = new WidgetSettingsDocument
+        {
+            InstanceId = instanceId,
+            WidgetType = widgetType,
+            Settings = settings
+        };
+        File.WriteAllText(path, JsonSerializer.Serialize(document, WidgetDeskJsonContext.Default.WidgetSettingsDocument));
+    }
+
+    private static void WriteIfMissing(string path, string content)
+    {
+        if (File.Exists(path))
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content, Encoding.UTF8);
+    }
+
+    private static void AtomicWrite(string path, string content)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temp = $"{path}.tmp";
+        File.WriteAllText(temp, content, Encoding.UTF8);
+        File.Copy(temp, path, true);
+        File.Delete(temp);
+    }
+
+    public void Dispose()
+    {
+        _configWatcher.Dispose();
+        _themeWatcher.Dispose();
+        _webWidgetWatcher.Dispose();
+        _saveTimer.Stop();
+    }
+}

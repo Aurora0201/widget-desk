@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "name": "default",
+  "widgets": [
+    {
+      "instanceId": "clock-main",
+      "widgetType": "core.clock",
+      "renderer": "wpf",
+      "enabled": true,
+      "bounds": {
+        "x": 80,
+        "y": 80,
+        "width": 320,
+        "height": 150
+      },
+      "locked": false,
+      "interactionMode": "Passive",
+      "settingsRef": "widgets/clock-main.json"
+    },
+    {
+      "instanceId": "performance-main",
+      "widgetType": "core.performance",
+      "renderer": "wpf",
+      "enabled": true,
+      "bounds": {
+        "x": 430,
+        "y": 80,
+        "width": 280,
+        "height": 180
+      },
+      "locked": false,
+      "interactionMode": "Passive",
+      "settingsRef": "widgets/performance-main.json"
+    },
+    {
+      "instanceId": "launcher-main",
+      "widgetType": "core.launcher",
+      "renderer": "wpf",
+      "enabled": true,
+      "bounds": {
+        "x": 80,
+        "y": 260,
+        "width": 320,
+        "height": 120
+      },
+      "locked": false,
+      "interactionMode": "Interactive",
+      "settingsRef": "widgets/launcher-main.json"
+    },
+    {
+      "instanceId": "weather-main",
+      "widgetType": "core.weather",
+      "renderer": "webview2",
+      "enabled": true,
+      "bounds": {
+        "x": 430,
+        "y": 290,
+        "width": 360,
+        "height": 220
+      },
+      "locked": false,
+      "interactionMode": "Passive",
+      "settingsRef": "widgets/weather-main.json"
+    },
+    {
+      "instanceId": "calendar-main",
+      "widgetType": "core.calendar",
+      "renderer": "wpf",
+      "enabled": true,
+      "bounds": {
+        "x": 820,
+        "y": 80,
+        "width": 360,
+        "height": 340
+      },
+      "locked": false,
+      "interactionMode": "Interactive",
+      "settingsRef": "widgets/calendar-main.json"
+    }
+  ]
+}
