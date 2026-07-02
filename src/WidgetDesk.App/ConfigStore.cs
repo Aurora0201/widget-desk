@@ -17,7 +17,6 @@ public sealed class ConfigStore : IDisposable
     private readonly Dictionary<string, DispatcherTimer> _reloadTimers = new(StringComparer.OrdinalIgnoreCase);
     private bool _suppressWatcher;
     private LayoutDocument _layout = new();
-    private readonly Dictionary<string, int> _counters = new(StringComparer.OrdinalIgnoreCase);
 
     public ConfigStore(string baseDirectory, Dispatcher dispatcher)
     {
@@ -98,7 +97,11 @@ public sealed class ConfigStore : IDisposable
 
     public bool ReloadLayoutFromDisk()
     {
-        var next = LoadLayoutDocument();
+        if (!TryReadLayoutDocument(out var next))
+        {
+            return false;
+        }
+
         if (next.Widgets.Count == 0)
         {
             return false;
@@ -325,13 +328,43 @@ public sealed class ConfigStore : IDisposable
 
     private LayoutDocument LoadLayoutDocument()
     {
+        if (TryReadLayoutDocument(out var document))
+        {
+            return document;
+        }
+
+        return _layout.Widgets.Count > 0 ? _layout : CreateDefaultLayout();
+    }
+
+    private bool TryReadLayoutDocument(out LayoutDocument document)
+    {
         try
         {
-            return JsonSerializer.Deserialize(File.ReadAllText(LayoutPath), WidgetDeskJsonContext.Default.LayoutDocument) ?? CreateDefaultLayout();
+            document = JsonSerializer.Deserialize(File.ReadAllText(LayoutPath), WidgetDeskJsonContext.Default.LayoutDocument) ?? CreateDefaultLayout();
+            ValidateLayoutDocument(document);
+            return true;
         }
         catch
         {
-            return _layout.Widgets.Count > 0 ? _layout : CreateDefaultLayout();
+            document = _layout.Widgets.Count > 0 ? _layout : CreateDefaultLayout();
+            return false;
+        }
+    }
+
+    private static void ValidateLayoutDocument(LayoutDocument document)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in document.Widgets)
+        {
+            if (string.IsNullOrWhiteSpace(item.InstanceId))
+            {
+                throw new InvalidDataException("Layout contains a widget with an empty instanceId.");
+            }
+
+            if (!seen.Add(item.InstanceId))
+            {
+                throw new InvalidDataException($"Layout contains duplicate widget instanceId '{item.InstanceId}'.");
+            }
         }
     }
 

@@ -151,7 +151,7 @@ public sealed class CoreRuntimeTests
         var reloaded = config.ReloadLayoutFromDisk();
         var after = config.LoadWidgetInstances(host.WidgetRegistry);
 
-        Assert.True(reloaded);
+        Assert.False(reloaded);
         Assert.Equal(before.Count, after.Count);
         Assert.Equal(before.Select(widget => widget.InstanceId), after.Select(widget => widget.InstanceId));
     }
@@ -330,37 +330,49 @@ public sealed class CoreRuntimeTests
         using var temp = new TempWorkspace();
         using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
 
-        // Add a clock instance; the generated ID will be something like "clock-1"
-        var firstId = config.AddWidgetInstance("core.clock", "wpf");
-        Assert.StartsWith("clock-", firstId);
-
-        // Save the original layout content for comparison
+        var instanceId = config.AddWidgetInstance("core.clock", "wpf");
         var originalLayout = File.ReadAllText(config.LayoutPath);
 
-        // Add another clock; the generated ID must be different and must not overwrite
-        var secondId = config.AddWidgetInstance("core.clock", "wpf");
-        Assert.NotEqual(firstId, secondId);
-        Assert.StartsWith("clock-", secondId);
+        var duplicateLayout = new LayoutDocument
+        {
+            Widgets =
+            [
+                new LayoutWidgetItem
+                {
+                    InstanceId = instanceId,
+                    WidgetType = "core.clock",
+                    Renderer = "wpf",
+                    Bounds = new WidgetBounds { X = 10, Y = 10, Width = 200, Height = 100 },
+                    SettingsRef = $"widgets/{instanceId}.json"
+                },
+                new LayoutWidgetItem
+                {
+                    InstanceId = instanceId,
+                    WidgetType = "core.weather",
+                    Renderer = "webview2",
+                    Bounds = new WidgetBounds { X = 20, Y = 20, Width = 300, Height = 180 },
+                    SettingsRef = $"widgets/{instanceId}.json"
+                }
+            ]
+        };
+        File.WriteAllText(
+            config.LayoutPath,
+            JsonSerializer.Serialize(duplicateLayout, WidgetDeskJsonContext.Default.LayoutDocument));
 
-        // Assert: both instances exist (no corruption)
-        var items = config.GetLayoutItems();
-        Assert.Contains(items, i => i.InstanceId == firstId);
-        Assert.Contains(items, i => i.InstanceId == secondId);
+        var reloadedDuplicateLayout = config.ReloadLayoutFromDisk();
 
-        // Assert: disk layout is still valid JSON
-        var diskLayout = JsonSerializer.Deserialize(
+        Assert.False(reloadedDuplicateLayout);
+        var reloaded = config.GetLayoutItems();
+        Assert.Contains(reloaded, i => i.InstanceId == instanceId);
+        Assert.Equal(1, reloaded.Count(i => i.InstanceId == instanceId));
+
+        config.AddWidgetInstance("core.performance", "wpf");
+        var repairedDiskLayout = JsonSerializer.Deserialize(
             File.ReadAllText(config.LayoutPath),
             WidgetDeskJsonContext.Default.LayoutDocument);
-        Assert.NotNull(diskLayout);
-
-        // Assert: after ReloadLayoutFromDisk both instances still exist
-        config.ReloadLayoutFromDisk();
-        var reloaded = config.GetLayoutItems();
-        Assert.Contains(reloaded, i => i.InstanceId == firstId);
-        Assert.Contains(reloaded, i => i.InstanceId == secondId);
-        // No duplicate IDs
-        Assert.Equal(1, reloaded.Count(i => i.InstanceId == firstId));
-        Assert.Equal(1, reloaded.Count(i => i.InstanceId == secondId));
+        Assert.NotNull(repairedDiskLayout);
+        Assert.Equal(repairedDiskLayout!.Widgets.Count, repairedDiskLayout.Widgets.Select(i => i.InstanceId).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.NotEqual(originalLayout, File.ReadAllText(config.LayoutPath));
     }
 
     [Fact]

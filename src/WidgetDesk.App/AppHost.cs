@@ -174,7 +174,7 @@ public sealed class AppHost : IDisposable
     public string GenerateUniqueInstanceId(string widgetType)
     {
         var prefix = widgetType.Replace("core.", "");
-        return _configStore?.GenerateUniqueInstanceId(prefix) ?? "{prefix}-1";
+        return _configStore?.GenerateUniqueInstanceId(prefix) ?? $"{prefix}-1";
     }
 
     public async Task SetWidgetEnabledAsync(string instanceId, bool enabled)
