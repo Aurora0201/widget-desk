@@ -1,0 +1,28 @@
+# WidgetDesk Documentation
+
+WidgetDesk is a Windows native multi-window widget runtime. Each widget is a real WPF window; WPF and Win32 interop own window behavior; WPF or WebView2 render the widget content; DataHub, ThemeEngine, ConfigStore, PluginHost, and ActionService provide the shared runtime.
+
+This folder is the normalized planning set. The original discussion notes are preserved under `archive/original-discussion/`.
+
+## Start Here
+
+- [CONTEXT.md](./CONTEXT.md) defines the project language. Use these terms in issues, code, and future docs.
+- [docs/product-boundaries.md](./docs/product-boundaries.md) records product scope, MVP boundaries, and explicit non-goals.
+- [docs/system-design.md](./docs/system-design.md) explains the runtime modules and their interfaces.
+- [docs/implementation/implementation-plan.md](./docs/implementation/implementation-plan.md) is the staged build plan.
+- [docs/implementation/issues.md](./docs/implementation/issues.md) breaks the plan into tracer-bullet implementation slices.
+- [docs/adr/](./docs/adr/) records architecture decisions that would be surprising without context.
+
+## Reading By Task
+
+- Building window behavior: read `CONTEXT.md`, `docs/windowing-and-interaction.md`, then ADR 0001, 0002, 0003, and 0012.
+- Building WPF or WebView2 widgets: read `docs/rendering-and-webbridge.md`, `docs/datahub.md`, then ADR 0004, 0005, 0007, and 0014.
+- Building config, theme, plugins, or actions: read `docs/config-theme-plugin-action.md`, then ADR 0008, 0009, 0010, 0011, and 0013.
+- Planning implementation: read `docs/implementation/implementation-plan.md` and `docs/implementation/issues.md`.
+
+## Documentation Rules
+
+- Keep `CONTEXT.md` as glossary only. Do not put implementation plans there.
+- Add ADRs only for decisions that are hard to reverse, surprising without context, and based on a real trade-off.
+- Prefer vertical slices in implementation docs: each slice should be demoable or verifiable on its own.
+- Preserve the product boundary: first prove the multi-window runtime, then expand renderer, data, theme, and plugin capability.

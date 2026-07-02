@@ -1,0 +1,182 @@
+# Implementation Plan
+
+The implementation plan is ordered around runtime proof, then useful widgets, then controlled extensibility. Each stage should end with a demoable result.
+
+## Stage 0: Window Runtime Spike
+
+Goal: prove that real transparent multi-window widgets are viable.
+
+Build:
+
+- WPF app shell
+- 3 to 5 transparent borderless widget windows
+- edit mode and display mode toggle
+- drag in edit mode
+- window-level click-through in display mode for passive widgets
+- layout save and restore through `layout.json`
+- tray entry for edit/display toggle and exit
+
+Acceptance:
+
+- several widget windows run at once
+- windows are hidden from the taskbar where feasible
+- dragging updates layout after a debounce
+- restart restores positions
+- passive widgets click through in display mode
+- idle CPU is close to zero
+
+## Stage 1: WidgetRuntime And WPF Renderer
+
+Goal: replace ad hoc windows with the WidgetDefinition -> WidgetInstance -> WidgetWindow -> Renderer chain.
+
+Build:
+
+- WidgetDefinition model
+- WidgetInstance model
+- WidgetRuntime
+- RendererRegistry
+- WPF renderer interface
+- Clock widget
+- mock performance widget
+- TimeProvider and basic DataHub subscription
+
+Acceptance:
+
+- `layout.json` can declare `clock-main`
+- startup resolves `core.clock`
+- WindowManager creates a widget window
+- ClockRenderer subscribes to `time.now`
+- the clock updates without each widget owning its own timer
+
+## Stage 2: WebView2 Renderer And WebBridge
+
+Goal: prove WebView2 as an optional renderer inside the same runtime.
+
+Build:
+
+- WebView2WidgetRenderer
+- WebWidgetHost
+- WebWidgetSession
+- JSON message router
+- `data.subscribe` mock
+- `settings.get` mock
+- `theme.get` mock
+- local weather web widget placeholder
+
+Acceptance:
+
+- `layout.json` can declare `weather-main` with `renderer=webview2`
+- the widget window loads local HTML
+- JS sends ready
+- runtime pushes mock weather data
+- web content updates through WebBridge
+
+## Stage 3: ThemeEngine
+
+Goal: apply one token-based theme to WPF and WebView2 renderers.
+
+Build:
+
+- `theme.json` loading
+- ResolvedTheme model
+- WPF ResourceDictionary adapter
+- Web CSS variables adapter
+- `theme.changed` WebBridge event
+- macOS glass light/dark
+- minimal solid
+
+Acceptance:
+
+- editing a theme file updates WPF clock styles
+- WebView2 weather receives CSS variables
+- invalid theme changes keep the previous valid theme
+
+## Stage 4: Built-In Widget Set
+
+Goal: make the app useful as a daily desktop widget tool.
+
+Build:
+
+- Clock widget
+- Performance widget
+- Launcher widget
+- Weather widget
+- Calendar widget
+- per-widget settings files
+- basic settings surface or context menu entries
+
+Acceptance:
+
+- a user can run WidgetDesk as a daily desktop widget set
+- all built-in widgets are registered through PluginHost
+- WPF widgets and WebView2 widgets share theme and layout behavior
+
+## Stage 5: Config And Hot Reload Hardening
+
+Goal: make local configuration reliable enough for long-term use.
+
+Build:
+
+- `app.toml`
+- `layout.json`
+- `widgets/*.json`
+- `plugins.json`
+- schema validation
+- semantic hot reload diffs
+- debounced and atomic writes
+- backup on risky writes
+- error reporting that preserves last valid state
+
+Acceptance:
+
+- manual layout changes update affected windows
+- manual widget settings changes update affected renderers
+- runtime writes do not cause reload loops
+- invalid config does not crash the app or delete user state
+
+## Stage 6: Internal Plugin Model
+
+Goal: remove hardcoded built-in capability registration.
+
+Build:
+
+- BuiltinWidgetsPlugin
+- WidgetRegistry
+- RendererRegistry
+- DataProviderRegistry
+- ActionRegistry
+- ThemeRegistry
+
+Acceptance:
+
+- built-in widgets, providers, actions, renderers, and themes register through plugins
+- WidgetRuntime depends on registries, not concrete widget types
+- disabling a plugin prevents new instances and shows a controlled missing-widget state for existing layout entries
+
+## Stage 7: Web Widget Packages
+
+Goal: allow local web widget packages without native plugin loading.
+
+Build:
+
+- `widgets/*/widget.json`
+- manifest validation
+- local asset loading
+- initial JS SDK
+- WebBridge permission checks
+- web widget hot reload
+
+Acceptance:
+
+- a local package can add a web-rendered widget
+- the widget can read allowed data through WebBridge
+- denied capabilities return structured errors
+
+## Later
+
+- Provider and Action extension points
+- trusted .NET plugin experiment
+- WorkerW / Progman desktop-layer experiment
+- advanced partial click-through
+- multi-monitor layout profiles
+- theme editor

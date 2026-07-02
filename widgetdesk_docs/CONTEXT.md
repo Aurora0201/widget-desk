@@ -1,0 +1,133 @@
+# WidgetDesk Context
+
+WidgetDesk is a desktop-widget runtime context. Its language centers on desktop widget instances, native windows, renderers, shared data, themes, configuration, plugins, and actions.
+
+## Product Shape
+
+**WidgetDesk**:
+The product and runtime that manages desktop widget instances on Windows.
+_Avoid_: desktop app, web app shell, dashboard
+
+**Widget Runtime**:
+The long-running system that creates, displays, updates, and disposes widget instances.
+_Avoid_: page runtime, app shell
+
+**Widget**:
+A user-facing desktop unit such as a clock, calendar, weather card, performance monitor, or launcher.
+_Avoid_: card, page, panel
+
+**Widget Definition**:
+The reusable type definition for a widget, including its default renderer, size, required data, permissions, and settings shape.
+_Avoid_: template, component class
+
+**Widget Instance**:
+A concrete widget placed on the desktop, with its own position, size, renderer choice, theme overrides, lock state, interaction mode, and settings reference.
+_Avoid_: widget config, card instance
+
+**Built-in Widget**:
+A widget shipped with WidgetDesk and registered through the same plugin model as future extensions.
+_Avoid_: hardcoded widget, native widget
+
+## Windowing
+
+**Widget Window**:
+The real WPF window that hosts one widget instance and owns its desktop behavior.
+_Avoid_: popup, overlay, view
+
+**Window Manager**:
+The module that creates, finds, moves, resizes, locks, hides, and destroys widget windows.
+_Avoid_: window service, shell controller
+
+**Edit Mode**:
+The global mode where widget windows expose borders, handles, grids, context menus, and layout controls.
+_Avoid_: design mode, admin mode
+
+**Display Mode**:
+The global mode where widget windows behave like part of the desktop and hide editing controls.
+_Avoid_: normal mode, runtime mode
+
+**Interaction Mode**:
+The per-widget policy for whether a widget receives pointer input in display mode.
+_Avoid_: click mode, active state
+
+**Passive Widget**:
+A widget that is click-through in display mode.
+_Avoid_: read-only widget
+
+**Interactive Widget**:
+A widget that can receive pointer input in display mode.
+_Avoid_: clickable widget
+
+## Rendering
+
+**Renderer**:
+The module that creates and updates the visual content inside a widget window.
+_Avoid_: view, component, frontend
+
+**WPF Renderer**:
+A renderer that uses WPF controls and is preferred for stable, lightweight, or high-frequency widgets.
+_Avoid_: native component
+
+**WebView2 Renderer**:
+A renderer that hosts local web content through WebView2 and is preferred for visually rich or web-based widgets.
+_Avoid_: browser shell, Electron mode
+
+**Web Widget**:
+A widget package rendered by WebView2 and allowed to use runtime capabilities only through WebBridge.
+_Avoid_: website, web app
+
+**WebBridge**:
+The controlled message channel between WebView2 widget JavaScript and WidgetDesk runtime capabilities.
+_Avoid_: raw webview API, JS interop
+
+## Data And Actions
+
+**DataHub**:
+The shared read-data runtime that validates subscriptions, starts providers, caches snapshots, merges duplicate subscriptions, and pushes updates.
+_Avoid_: data bus, store, API client
+
+**Data Provider**:
+An adapter that produces one or more named data keys for DataHub.
+_Avoid_: fetcher, collector, measure
+
+**Data Key**:
+The stable namespace identifier for a readable data stream, such as `time.now` or `weather.current`.
+_Avoid_: endpoint, topic
+
+**Data Snapshot**:
+The value envelope delivered by DataHub, including value, freshness, timestamp, source, and error state.
+_Avoid_: payload, response
+
+**Action Service**:
+The runtime for side-effecting operations such as opening a launcher item, closing a widget, switching a theme, or opening a URL.
+_Avoid_: command bus, write data hub
+
+**Action**:
+A named side-effecting capability executed through ActionService.
+_Avoid_: bang, command
+
+## Configuration And Extension
+
+**Config Store**:
+The module that loads, validates, migrates, watches, and writes application configuration.
+_Avoid_: settings service
+
+**Layout**:
+The persisted list of widget instances and their desktop placement and window behavior.
+_Avoid_: dashboard, scene
+
+**Theme Engine**:
+The module that resolves design tokens and emits both WPF resources and Web CSS variables.
+_Avoid_: color manager, skin engine
+
+**Design Token**:
+A named visual value used by themes and renderers, such as `color.background.card` or `radius.card`.
+_Avoid_: style variable
+
+**Plugin Host**:
+The module that discovers plugins and registers widget definitions, renderers, data providers, actions, and themes.
+_Avoid_: extension manager, module loader
+
+**Web Widget Package**:
+A local package containing a manifest and built web assets for a WebView2-rendered widget.
+_Avoid_: website bundle

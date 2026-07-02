@@ -1,0 +1,68 @@
+# Product Boundaries
+
+WidgetDesk is a Windows desktop widget runtime, not a traditional desktop app, not a WebView shell, and not a first-version plugin marketplace.
+
+## Positioning
+
+WidgetDesk should feel like a native Windows answer to macOS/iOS-style widgets while keeping the free placement and customization spirit of Rainmeter.
+
+The core product promise is:
+
+```text
+Windows native multi-window Widget Runtime
+  -> each widget is a real WPF Window
+  -> windows can be placed, locked, snapped, hidden from task surfaces, and made click-through
+  -> content can be rendered by WPF or WebView2
+  -> data, theme, config, plugins, and actions flow through shared runtime modules
+```
+
+## First Users
+
+The first users are the developer and personal Windows users who want desktop beautification and lightweight productivity widgets.
+
+The first version optimizes for:
+
+- stable daily use on one machine
+- a polished built-in widget set
+- local configuration and hot reload
+- a runtime shape that can grow later
+
+It does not optimize for enterprise collaboration, cloud sync, accounts, marketplaces, or multi-device management.
+
+## MVP Must Include
+
+- multiple real transparent WPF widget windows
+- edit mode and display mode
+- drag, lock, click-through, and layout persistence
+- WPF renderer for clock and performance-monitor style widgets
+- WebView2 renderer for at least one local web widget
+- DataHub subscription path with time, mock performance, and mock weather data
+- ThemeEngine path that reaches WPF resources and Web CSS variables
+- ConfigStore path for `app.toml`, `layout.json`, and `widgets/*.json`
+- tray entry and application lifecycle
+
+## First Version Non-Goals
+
+- plugin marketplace
+- third-party .NET plugin sandbox
+- full multi-monitor layout system
+- hard dependency on WorkerW or Progman desktop binding
+- Google Calendar, Outlook, or other complex account integrations
+- full theme editor
+- cloud sync
+- mobile companion app
+- local web widgets making arbitrary direct system calls
+
+## Product Principles
+
+**Desktop first**:
+Widgets in display mode should look like part of the desktop. They should avoid taskbar noise, avoid focus stealing, and support click-through when passive.
+
+**Edit explicitly**:
+Layout controls belong in edit mode. Display mode should stay visually clean.
+
+**Native window behavior first**:
+WPF and Win32 interop own window behavior. WebView2 is a renderer, not the application runtime.
+
+**Close the runtime loop before expanding the ecosystem**:
+The first milestone proves a stable multi-window runtime. Plugin SDKs, marketplaces, and advanced sandboxing come later.

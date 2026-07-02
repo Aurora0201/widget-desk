@@ -1,0 +1,173 @@
+# Config, Theme, Plugin, And Action
+
+These support systems keep WidgetDesk maintainable after the first prototype becomes a daily-use tool.
+
+## ConfigStore
+
+Use multiple configuration files by responsibility instead of one large `config.json`.
+
+```text
+%AppData%/WidgetDesk/
+  app.toml
+  layout.json
+  plugins.json
+  theme-overrides.json
+  widgets/
+    clock-main.json
+    weather-main.json
+    performance-main.json
+  themes/
+  cache/
+  logs/
+  backups/
+```
+
+Development can use a repository-local `config/` directory.
+
+## File Roles
+
+`app.toml` stores application-level settings such as language, tray, startup behavior, global windowing defaults, layout grid, theme, data refresh policy, WebView2 limits, and plugin toggles.
+
+`layout.json` stores which widget instances exist and their placement and window behavior.
+
+`widgets/*.json` stores per-instance business settings and theme overrides.
+
+`plugins.json` stores plugin enablement and plugin-specific state.
+
+## Hot Reload
+
+```text
+FileWatcher
+  -> debounce
+  -> read
+  -> validate
+  -> calculate semantic diff
+  -> emit config change event
+  -> affected module updates locally
+```
+
+Config hot reload must be semantic. A layout bounds change should move a window, not rebuild the whole runtime.
+
+All writes must be debounced, atomic, backed up when useful, and protected against internal write loops.
+
+## ThemeEngine
+
+ThemeEngine resolves design tokens into both WPF and Web outputs.
+
+```text
+theme.json
+  -> Design Tokens
+  -> ResolvedTheme
+      -> WPF ResourceDictionary
+      -> Web CSS Variables
+```
+
+Token groups:
+
+- `color.*`
+- `radius.*`
+- `shadow.*`
+- `blur.*`
+- `font.*`
+- `spacing.*`
+- `animation.*`
+- `edit.*`
+
+Theme override order:
+
+```text
+global theme
+  -> widget type override
+  -> widget instance override
+```
+
+MVP themes:
+
+- macOS glass light/dark
+- minimal solid
+
+Do not build a full theme editor in MVP.
+
+## PluginHost
+
+The first plugin goal is internal extensibility, not a public marketplace.
+
+Built-in widgets should register through the plugin model so the runtime is not hardcoded around specific widget types.
+
+Registries:
+
+- WidgetRegistry
+- RendererRegistry
+- DataProviderRegistry
+- ActionRegistry
+- ThemeRegistry
+
+Plugin types:
+
+- WidgetPlugin
+- DataProviderPlugin
+- ActionPlugin
+- ThemePlugin
+- RendererPlugin
+
+A plugin registers capabilities. It does not create windows.
+
+## Web Widget Packages
+
+Web Widget packages are the earliest external extension shape:
+
+```text
+widgets/
+  nice-weather/
+    widget.json
+    dist/
+      index.html
+      widget.js
+      style.css
+```
+
+They use WebBridge for data and actions.
+
+## .NET Plugin Strategy
+
+Same-process .NET plugins are trusted code, not a security sandbox.
+
+Suggested progression:
+
+- `v0.1`: built-in plugin model only
+- `v0.2`: Web Widget packages
+- `v0.3`: provider and action extension points
+- `v0.5`: trusted .NET plugin experiment
+- `v1.0+`: consider out-of-process isolation
+
+## ActionService
+
+ActionService executes side effects.
+
+Initial actions:
+
+- `launcher.open`
+- `system.openUrl`
+- `widget.close`
+- `widget.refresh`
+- `widget.toggleLock`
+- `widget.toggleClickThrough`
+- `theme.switch`
+- `layout.save`
+
+Web Widget action calls flow through:
+
+```text
+JS SDK
+  -> WebBridge
+  -> PermissionService
+  -> ActionService
+  -> ActionHandler
+```
+
+Permissions:
+
+- `action.launcher.open`
+- `action.system.openUrl`
+- `action.widget.close`
+- `action.theme.switch`

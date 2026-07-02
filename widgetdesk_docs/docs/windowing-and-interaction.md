@@ -1,0 +1,143 @@
+# Windowing And Interaction
+
+Windowing is the core difference between WidgetDesk and a normal desktop app or web shell.
+
+## Core Decision
+
+Every widget instance is a real WPF window.
+
+```text
+WidgetDesk.exe
+  -> ClockWidgetWindow
+  -> WeatherWidgetWindow
+  -> PerformanceWidgetWindow
+  -> CalendarWidgetWindow
+  -> LauncherWidgetWindow
+```
+
+WidgetDesk does not use one huge transparent window to fake multiple widgets.
+
+## WidgetWindow
+
+WidgetWindow owns:
+
+- transparent borderless window setup
+- taskbar and Alt+Tab hiding strategy
+- position and size
+- edit overlay
+- drag and resize entry points
+- click-through state
+- lock state
+- z-order strategy
+- renderer host
+
+WidgetWindow does not own:
+
+- weather requests
+- CPU sampling
+- time updates
+- WebView2 JavaScript business logic
+- plugin discovery
+- theme file parsing
+
+## Edit Mode And Display Mode
+
+Display mode is daily use:
+
+- no edit border
+- no resize handles
+- no grid
+- no drag or resize
+- passive widgets click through
+- interactive widgets receive pointer input
+- windows avoid focus stealing
+
+Edit mode is layout work:
+
+- all widget windows become non-click-through
+- borders, handles, grid, and selection state appear
+- drag and resize become available where supported
+- context menu exposes delete, copy, lock, settings, and refresh
+- layout changes are saved through ConfigStore
+
+## Interaction Mode
+
+Each widget instance declares its display-mode interaction policy:
+
+- `Passive`: the whole widget window is click-through in display mode.
+- `Interactive`: the widget window can receive pointer input in display mode.
+
+MVP uses window-level click-through only. Partial hit testing, especially with WebView2 content, is deferred.
+
+## Drag And Resize
+
+MVP can use WPF `DragMove()` to prove the loop:
+
+```text
+edit mode
+  -> mouse down
+  -> drag
+  -> mouse up
+  -> debounced layout save
+```
+
+The later implementation should replace this with a custom drag controller for grid snapping, edge snapping, bounds constraints, multi-select movement, and live guides.
+
+Resize support is opt-in through WidgetDefinition:
+
+```text
+CanResize
+MinSize
+MaxSize
+ResizeMode
+```
+
+Resize modes:
+
+- `None`
+- `Free`
+- `AspectRatioLocked`
+- `GridBased`
+
+## Z-Order Strategy
+
+MVP starts with normal transparent windows:
+
+- borderless
+- transparent background
+- hidden from taskbar
+- click-through in display mode when passive
+- interactive in edit mode
+
+First version should aim for desktop-friendly behavior:
+
+- does not steal focus
+- avoids Alt+Tab when feasible
+- behaves visually like a desktop layer
+
+True WorkerW or Progman desktop binding is an experiment, not an MVP dependency.
+
+## Layout Persistence
+
+Window movement, resize, lock, and interaction changes update memory first.
+
+```text
+WindowManager updates runtime state
+  -> LayoutStore marks dirty
+  -> debounce
+  -> atomic write to layout.json
+```
+
+Do not write `layout.json` on every mouse-move pixel.
+
+## MVP Verification
+
+The first windowing milestone is accepted when:
+
+- five transparent WPF widget windows can run at once
+- each window can be moved in edit mode
+- display mode and edit mode can toggle globally
+- passive widgets click through in display mode
+- interactive widgets can receive clicks in display mode
+- positions persist after restart
+- idle CPU is close to zero
