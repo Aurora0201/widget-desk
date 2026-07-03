@@ -13,6 +13,10 @@ public sealed class ManagerWindow : Window
 {
     private static readonly JsonSerializerOptions BridgeJsonOptions = new(JsonSerializerDefaults.Web);
     private const int ResizeHitTestInset = 8;
+    private const double InitialWindowWidth = 1120;
+    private const double InitialWindowHeight = 760;
+    private const double MinimumWindowWidth = 900;
+    private const double MinimumWindowHeight = 620;
     private readonly ManagerBridge _bridge;
     private readonly WebView2 _webView = new();
 
@@ -21,10 +25,10 @@ public sealed class ManagerWindow : Window
         _bridge = new ManagerBridge(host, this);
 
         Title = "WidgetDesk Manager";
-        Width = 1120;
-        Height = 760;
-        MinWidth = 900;
-        MinHeight = 620;
+        Width = InitialWindowWidth;
+        Height = InitialWindowHeight;
+        MinWidth = MinimumWindowWidth;
+        MinHeight = MinimumWindowHeight;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = System.Windows.Media.Brushes.White;
         WindowStyle = WindowStyle.None;
@@ -71,19 +75,19 @@ public sealed class ManagerWindow : Window
             return;
         }
 
-        var hitTest = edge.ToLowerInvariant() switch
+        var sizeCommand = edge.ToLowerInvariant() switch
         {
-            "left" => NativeMethods.HTLEFT,
-            "right" => NativeMethods.HTRIGHT,
-            "top" => NativeMethods.HTTOP,
-            "bottom" => NativeMethods.HTBOTTOM,
-            "top-left" => NativeMethods.HTTOPLEFT,
-            "top-right" => NativeMethods.HTTOPRIGHT,
-            "bottom-left" => NativeMethods.HTBOTTOMLEFT,
-            "bottom-right" => NativeMethods.HTBOTTOMRIGHT,
+            "left" => NativeMethods.WMSZ_LEFT,
+            "right" => NativeMethods.WMSZ_RIGHT,
+            "top" => NativeMethods.WMSZ_TOP,
+            "bottom" => NativeMethods.WMSZ_BOTTOM,
+            "top-left" => NativeMethods.WMSZ_TOPLEFT,
+            "top-right" => NativeMethods.WMSZ_TOPRIGHT,
+            "bottom-left" => NativeMethods.WMSZ_BOTTOMLEFT,
+            "bottom-right" => NativeMethods.WMSZ_BOTTOMRIGHT,
             _ => 0
         };
-        if (hitTest == 0)
+        if (sizeCommand == 0)
         {
             return;
         }
@@ -95,7 +99,7 @@ public sealed class ManagerWindow : Window
         }
 
         NativeMethods.ReleaseCapture();
-        NativeMethods.SendMessage(handle, NativeMethods.WM_NCLBUTTONDOWN, (IntPtr)hitTest, IntPtr.Zero);
+        NativeMethods.SendMessage(handle, NativeMethods.WM_SYSCOMMAND, (IntPtr)(NativeMethods.SC_SIZE + sizeCommand), IntPtr.Zero);
     }
 
 
@@ -715,6 +719,8 @@ internal static class NativeMethods
 {
     public const int WM_NCHITTEST = 0x84;
     public const int WM_NCLBUTTONDOWN = 0xA1;
+    public const int WM_SYSCOMMAND = 0x112;
+    public const int SC_SIZE = 0xF000;
     public const int HTLEFT = 10;
     public const int HTRIGHT = 11;
     public const int HTTOP = 12;
@@ -724,6 +730,14 @@ internal static class NativeMethods
     public const int HTBOTTOMLEFT = 16;
     public const int HTBOTTOMRIGHT = 17;
     public const int HTCAPTION = 0x2;
+    public const int WMSZ_LEFT = 1;
+    public const int WMSZ_RIGHT = 2;
+    public const int WMSZ_TOP = 3;
+    public const int WMSZ_TOPLEFT = 4;
+    public const int WMSZ_TOPRIGHT = 5;
+    public const int WMSZ_BOTTOM = 6;
+    public const int WMSZ_BOTTOMLEFT = 7;
+    public const int WMSZ_BOTTOMRIGHT = 8;
 
     public enum DwmWindowAttribute
     {
