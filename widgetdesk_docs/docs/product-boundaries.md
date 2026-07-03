@@ -42,7 +42,7 @@ It does not optimize for enterprise collaboration, cloud sync, accounts, marketp
 - ThemeEngine path that reaches WPF resources and Web CSS variables
 - ConfigStore path for `app.toml`, `layout.json`, and `widgets/*.json`
 - tray entry and application lifecycle
-- Manager flows for browsing widgets, managing Desktop Widgets, changing themes, and inspecting advanced diagnostics
+- Manager flows for browsing widgets, managing Running Widgets, changing themes, using lightweight Desktop Layout actions, and inspecting advanced diagnostics
 - package and theme metadata that can explain where a widget or theme comes from
 
 ## First Version Non-Goals
@@ -50,6 +50,8 @@ It does not optimize for enterprise collaboration, cloud sync, accounts, marketp
 - plugin marketplace
 - third-party .NET plugin sandbox
 - full multi-monitor layout system
+- named layout profile management
+- arbitrary per-instance width and height editing
 - hard dependency on WorkerW or Progman desktop binding
 - Google Calendar, Outlook, or other complex account integrations
 - full theme editor
@@ -72,7 +74,7 @@ WPF and Win32 interop own window behavior. WebView2 is a renderer, not the appli
 The first milestone proves a stable multi-window runtime. Plugin SDKs, marketplaces, and advanced sandboxing come later.
 
 **Productize the Manager before adding ecosystem scope**:
-The Manager should first become a clear control center for built-in packages, the Widget Library, Desktop Widgets, themes, settings, and developer diagnostics. Package import, marketplace behavior, and public plugin management come later.
+The Manager should first become a clear control center for built-in packages, the Widget Library, Running Widgets, lightweight Desktop Layout actions, themes, settings, and developer diagnostics. Package import, marketplace behavior, and public plugin management come later.
 
 **Themes belong to packages**:
 Every theme is owned by one Widget Package and applies to widgets from that package. The Manager may show themes from all installed packages in one place, but it should not model or present themes as global cross-package skins.

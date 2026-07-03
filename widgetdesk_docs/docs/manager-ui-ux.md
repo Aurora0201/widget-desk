@@ -89,7 +89,7 @@ Widget cards should show:
 - preview
 - package
 - group
-- recommended size
+- available size presets
 - interaction capability
 - permission needs
 - add action
@@ -107,11 +107,17 @@ Desktop Widget rows or cards should show:
 - enabled or hidden state
 - locked state
 - interaction behavior
-- simplified position and size
+- simplified anchor, offset, and selected size preset
 - runtime health
 - quick actions
 
 Advanced details can show instance id, widget type, renderer, raw bounds, and settings JSON.
+
+**Size Preset**:
+Each widget author defines the supported sizes for that widget. Users switch between those presets in instance configuration; they do not type arbitrary width and height values.
+
+**Anchor + Offset Placement**:
+Widget position is stored as an anchor plus offset, not as absolute-only coordinates. This allows a user's desktop arrangement to survive common resolution changes.
 
 ## Runtime Mapping
 
@@ -145,7 +151,7 @@ WPF ManagerWindow
 
 Rules:
 
-- React renders Manager pages: Overview, Widget Packages, Desktop Widgets, Widget Library, Themes, Settings, and Developer.
+- React renders Manager pages: Overview, Widget Packages, Running Widgets, Desktop Layout, Widget Library, Themes, Settings, and Developer.
 - WPF owns the native window, tray integration, lifetime, and process-level concerns.
 - The React UI must not read or write local files directly.
 - The React UI must not manipulate WidgetRuntime, ConfigStore, or ThemeEngine directly.
@@ -188,7 +194,8 @@ The Manager should use task-focused navigation:
 
 ```text
 Overview
-Desktop Widgets
+Running Widgets
+Desktop Layout
 Widget Library
 Widget Packages
 Themes
@@ -204,7 +211,7 @@ Recommended content:
 
 - edit mode state
 - current theme
-- number of Desktop Widgets
+- number of Running Widgets
 - Web Widget count
 - data health
 - quick actions:
@@ -215,17 +222,17 @@ Recommended content:
 
 Do not show `core.clock`, `webview2`, `instanceId`, raw settings JSON, or DataHub internals on the default Overview page.
 
-## Desktop Widgets Page
+## Running Widgets Page
 
-Purpose: manage concrete widgets already placed on the desktop.
+Purpose: manage concrete widgets already placed on the desktop. This page replaces the old Desktop Widgets management page in the product UI.
 
 Default rows or cards should prioritize user-friendly labels:
 
 ```text
 Clock
 System Widgets / Time And Date
-Position: 80, 80
-Size: Medium
+Anchor: Top Left + 80, 80
+Size preset: Medium
 State: Visible
 Interaction: Click-through
 [Configure] [Locate] [Lock] [Remove]
@@ -239,7 +246,8 @@ Recommended fields:
 - visible or hidden state
 - locked state
 - interaction behavior
-- simplified position and size
+- anchor and offset
+- selected size preset
 - quick actions
 
 Advanced details:
@@ -250,9 +258,17 @@ Advanced details:
 - raw bounds
 - settings JSON
 
+Instance configuration rules:
+
+- Users cannot freely enter widget width and height.
+- Each Widget Definition exposes one or more author-provided size presets.
+- Instance configuration lets users switch the selected size preset.
+- A size preset maps to actual runtime dimensions and may include widget-specific layout behavior.
+- Position is shown as anchor plus offset. Raw bounds are developer-only.
+
 ## Widget Library Page
 
-Purpose: the primary way to add widgets.
+Purpose: the primary way to inspect Widget Definitions and add widgets.
 
 Users should browse and add widgets from the library, not choose raw `widgetType` and `renderer` values.
 
@@ -260,21 +276,45 @@ Recommended structure:
 
 ```text
 Widget Library
-  System Widgets
-    Time And Date
-      Clock
-      Calendar
-    System Status
-      Performance
-    Information Services
-      Weather
-    Quick Actions
-      Launcher
+  Package tree
+    System Widgets
+      Time And Date
+        Clock
+        Calendar
+      System Status
+        Performance
+      Information Services
+        Weather
+      Quick Actions
+        Launcher
+  Widget definition details
+    Preview
+    Name and description
+    Package and category
+    Size presets
+    Data and action permissions
+    Settings schema
+    Add to desktop
 ```
 
-Widget cards should include preview, name, description, recommended size, permission indicator, and Add button.
+The Widget Library should use a package tree plus details layout. Expanding a package reveals optional categories or groups; expanding a category reveals Widget Definitions. Clicking a Widget Definition shows definition information. It must not open or replace a running instance configuration panel.
+
+Widget details should include preview, name, description, available size presets, permission indicator, and Add button.
 
 Renderer choice should be hidden by default. For example, Weather can use WebView2 internally while the library simply presents it as Weather.
+
+## Desktop Layout Page
+
+Purpose: provide lightweight desktop-level layout operations without introducing complex layout scheme management.
+
+Desktop Layout actions:
+
+- lock or unlock desktop layout editing
+- restore default layout
+- reset positions
+- optionally reload layout from disk for diagnostics
+
+The default behavior is automatic saving after users place widgets. Do not introduce manual layout profile management, named layout schemes, or advanced multi-layout workflows at this stage.
 
 ## Widget Packages Page
 
@@ -331,11 +371,10 @@ Basics
   Interaction behavior
 
 Layout
-  X
-  Y
-  Width
-  Height
   Size preset
+  Anchor
+  Offset X
+  Offset Y
 
 Content
   Widget-specific settings
@@ -374,7 +413,7 @@ Recommended groups:
 
 - Startup: tray icon, future autostart
 - Window behavior: default click-through policy, edit-mode shortcut, lock behavior
-- Layout: grid snapping, grid size, snap threshold
+- Layout: edit lock, restore defaults, reset positions, optional grid snapping
 - WebView2: max Web Widgets, developer tools, external navigation policy
 - Data: refresh intervals and low-power mode
 
@@ -412,6 +451,9 @@ The normal flow is Widget Library -> Widget -> Add To Desktop, not widget type +
 **Separate package, widget, and instance responsibilities**:
 Packages are installed sets. Widgets are types that can be added. Desktop Widgets are concrete objects already placed.
 
+**Separate library browsing, running instances, and desktop layout**:
+The Widget Library shows package tree and Widget Definition details. Running Widgets manages Widget Instances. Desktop Layout only handles lightweight layout-level actions.
+
 **Keep advanced information available**:
 Do not delete runtime fields. Move them into Advanced or Developer areas.
 
@@ -426,33 +468,39 @@ Keep existing Manager functions, but reorganize them into pages or tabs:
 
 ```text
 Overview
-Desktop Widgets
+Running Widgets
+Desktop Layout
 Widget Library
+Widget Packages
 Themes
 Developer
 ```
 
 Move raw grid, JSON editor, and runtime status into Developer or Advanced sections.
 
-### Phase 2: Widget Library Cards
+### Phase 2: Widget Library Package Tree
 
-Create a Widget Library page grouped by package and group. Add widgets through cards instead of raw `widgetType` and renderer selectors.
+Create a Widget Library page with package tree navigation and Widget Definition details. Add widgets from details instead of raw `widgetType` and renderer selectors.
 
-### Phase 3: Desktop Widgets Product View
+### Phase 3: Running Widgets Product View
 
-Replace the default developer table with a user-friendly Desktop Widget list. Keep advanced technical fields expandable.
+Replace the default developer table with a user-friendly Running Widgets list. Show selected size preset, anchor, offset, state, and instance actions. Keep advanced technical fields expandable.
 
-### Phase 4: Widget Package Catalog
+### Phase 4: Desktop Layout Controls
+
+Add lightweight layout actions: lock/unlock editing, restore defaults, reset positions, and automatic save confirmation. Do not build layout profile management.
+
+### Phase 5: Widget Package Catalog
 
 Expose package metadata from PluginHost or a package catalog so the Manager can show built-in and imported packages.
 
 The package catalog must become real before Manager UI polish goes further. Hardcoded package names such as `System Widgets` are acceptable only as a temporary compatibility layer.
 
-### Phase 5: Manager Visual Alignment
+### Phase 6: Manager Visual Alignment
 
 Move Manager visual rendering to the React Manager UI hosted in WebView2. Apply ThemeEngine-derived CSS variables to the React app so it feels like part of WidgetDesk.
 
-### Phase 6: ManagerBridge
+### Phase 7: ManagerBridge
 
 Replace direct WPF page handlers with explicit ManagerBridge commands:
 
@@ -463,6 +511,10 @@ manager.reloadLayout
 manager.openConfigFolder
 manager.addWidget
 manager.updateDesktopWidget
+manager.switchSizePreset
+manager.updatePlacement
+manager.resetDesktopPositions
+manager.restoreDefaultLayout
 manager.removeDesktopWidget
 ```
 
@@ -475,9 +527,10 @@ The next Manager slice should be a vertical tracer bullet:
 ```text
 PackageCatalog
   -> WidgetDesk Core package metadata
-  -> Widget Library grouped by package and group
+  -> Widget Library package tree and definition details
   -> Themes grouped by package
-  -> Desktop Widgets showing source package
+  -> Running Widgets showing source package, selected size preset, anchor, and offset
+  -> Desktop Layout lightweight actions
 ```
 
 It should not implement package import, marketplace behavior, full theme editing, or a new plugin system. It should make the built-in package model real and remove Manager hardcoding around package names and groups.

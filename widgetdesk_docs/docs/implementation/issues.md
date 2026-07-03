@@ -297,3 +297,38 @@ This is a Manager-only architecture decision. It does not make WebView2 the appl
 ## Blocked by
 
 Issue 12.
+
+## 14. Add Size Presets, Package Tree Library, And Lightweight Layout
+
+## What to build
+
+Update the runtime and Manager to follow the latest product decisions: widgets use author-provided size presets instead of arbitrary width and height, placement persists as anchor + offset, Widget Library uses a package tree plus Widget Definition details, Running Widgets manages instances, and Desktop Layout only handles lightweight layout-level actions.
+
+## Acceptance criteria
+
+- [ ] Extend `WidgetDefinition` with author-defined size presets.
+- [ ] Ensure every widget has at least one size preset.
+- [ ] Store selected size preset on each Widget Instance or layout item.
+- [ ] Remove free width and height editing from normal Manager UI.
+- [ ] Allow users to switch size preset in Running Widgets instance configuration.
+- [ ] Store placement as anchor + offset for each instance.
+- [ ] Migrate or derive anchor + offset from existing absolute bounds.
+- [ ] Continue automatic layout save after user placement.
+- [ ] Add Widget Library package tree: package -> optional category/group -> widget definition.
+- [ ] Clicking a library widget shows Widget Definition details, not running instance configuration.
+- [ ] Add or rename Running Widgets page for concrete instance management.
+- [ ] Add Desktop Layout page for lock/unlock, restore defaults, reset positions, and optional reload diagnostics.
+- [ ] Do not add named layout profiles or complex layout scheme management.
+- [ ] Update ManagerBridge state and commands for package tree, definition details, size preset switching, placement, and layout actions.
+- [ ] Existing smoke commands and tests still pass.
+
+## Suggested implementation notes
+
+- Keep raw bounds visible only in Developer diagnostics.
+- Keep renderer choice hidden from normal add flows.
+- Treat size presets as part of package author intent, similar to Rainmeter skin variants.
+- Add focused presentation-model tests before changing the React UI.
+
+## Blocked by
+
+Issue 13.

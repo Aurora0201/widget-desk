@@ -69,35 +69,50 @@ Each widget instance declares its display-mode interaction policy:
 
 MVP uses window-level click-through only. Partial hit testing, especially with WebView2 content, is deferred.
 
-## Drag And Resize
+## Drag And Size
 
-MVP can use WPF `DragMove()` to prove the loop:
+MVP can use WPF `DragMove()` to prove the placement loop:
 
 ```text
 edit mode
   -> mouse down
   -> drag
   -> mouse up
+  -> anchor + offset update
   -> debounced layout save
 ```
 
-The later implementation should replace this with a custom drag controller for grid snapping, edge snapping, bounds constraints, multi-select movement, and live guides.
+The later implementation should replace this with a custom drag controller for anchor-aware placement, grid snapping, edge snapping, bounds constraints, multi-select movement, and live guides.
 
-Resize support is opt-in through WidgetDefinition:
+Widgets do not support freeform width and height entry. Widget authors provide named size presets through WidgetDefinition:
 
 ```text
-CanResize
-MinSize
-MaxSize
-ResizeMode
+SizePreset
+  id
+  displayName
+  width
+  height
+  description
 ```
 
-Resize modes:
+Size rules:
 
-- `None`
-- `Free`
-- `AspectRatioLocked`
-- `GridBased`
+- every Widget Definition has at least one size preset
+- users switch presets in instance configuration
+- runtime dimensions come from the selected preset
+- raw width and height remain developer diagnostics, not normal user controls
+- future responsive widgets may interpret presets internally, but the Manager still exposes presets rather than arbitrary dimensions
+
+Placement uses anchor plus offset:
+
+```text
+Placement
+  anchor: TopLeft | TopRight | BottomLeft | BottomRight | Center
+  offsetX
+  offsetY
+```
+
+Anchor + offset is the user layout persistence model so placements can adapt across resolution changes. Raw absolute bounds may still exist internally for WPF window movement and diagnostics.
 
 ## Z-Order Strategy
 
@@ -119,7 +134,7 @@ True WorkerW or Progman desktop binding is an experiment, not an MVP dependency.
 
 ## Layout Persistence
 
-Window movement, resize, lock, and interaction changes update memory first.
+Window movement, size preset changes, lock, and interaction changes update memory first.
 
 ```text
 WindowManager updates runtime state

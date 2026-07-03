@@ -17,11 +17,15 @@ A user-facing desktop unit such as a clock, calendar, weather card, performance 
 _Avoid_: card, page, panel
 
 **Widget Definition**:
-The reusable type definition for a widget, including its default renderer, size, required data, permissions, and settings shape.
+The reusable type definition for a widget, including its default renderer, author-provided size presets, required data, permissions, and settings shape.
 _Avoid_: template, component class
 
+**Size Preset**:
+An author-provided named size for a Widget, such as Compact, Regular, or Wide. Users choose presets instead of entering arbitrary width and height.
+_Avoid_: free resize, custom width and height
+
 **Widget Instance**:
-A concrete widget placed on the desktop, with its own position, size, renderer choice, theme overrides, lock state, interaction mode, and settings reference.
+A concrete widget placed on the desktop, with its own position, selected size preset, anchor and offset placement, renderer choice, theme overrides, lock state, interaction mode, and settings reference.
 _Avoid_: widget config, card instance
 
 **Built-in Widget**:
@@ -57,12 +61,32 @@ A user-facing category inside a Widget Package, such as Time And Date, System St
 _Avoid_: namespace, runtime type group
 
 **Widget Library**:
-The Manager area where users browse available Widgets and add them to the desktop.
+The Manager area where users browse available Widgets through a Widget Package tree and inspect Widget Definition details before adding them to the desktop.
 _Avoid_: widget type picker, renderer picker
+
+**Widget Package Tree**:
+The Widget Library navigation structure: package -> optional category/group -> widget definition.
+_Avoid_: flat widget grid, running instance list
+
+**Widget Definition Details**:
+The Widget Library details panel for a selected Widget Definition, showing author metadata, previews, size presets, permissions, settings schema, and add action.
+_Avoid_: instance configuration panel
 
 **Desktop Widget**:
 The user-facing name for a Widget Instance already placed on the desktop.
 _Avoid_: config row, layout item
+
+**Running Widgets**:
+The Manager area for managing active Widget Instances and their instance-level configuration.
+_Avoid_: widget library, package tree
+
+**Desktop Layout**:
+The lightweight Manager area for layout-level actions such as lock, restore defaults, and reset positions.
+_Avoid_: layout profile manager, complex layout schemes
+
+**Anchor Offset Placement**:
+A placement model that stores a Widget Instance position as an anchor plus offset so desktop widgets adapt to different resolutions.
+_Avoid_: absolute-only bounds, freeform layout profile
 
 ## Windowing
 

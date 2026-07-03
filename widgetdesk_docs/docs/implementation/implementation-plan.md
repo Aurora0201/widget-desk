@@ -270,7 +270,7 @@ Build:
 - local bundled React build loaded by `ManagerWindow` through WebView2
 - `ManagerBridge` message protocol for state snapshots and commands
 - React Overview page showing installed packages and package-owned themes
-- React pages for Widget Packages, Desktop Widgets, Widget Library, Themes, Settings, and Developer can migrate incrementally
+- React pages for Widget Packages, Running Widgets, Desktop Layout, Widget Library, Themes, Settings, and Developer can migrate incrementally
 
 Acceptance:
 
@@ -300,5 +300,32 @@ dotnet test tests\WidgetDesk.Tests\WidgetDesk.Tests.csproj
 - trusted .NET plugin experiment
 - WorkerW / Progman desktop-layer experiment
 - advanced partial click-through
-- multi-monitor layout profiles
+- multi-monitor behavior based on anchor + offset placement
+- advanced named layout profiles only if the product need becomes real later
 - theme editor
+
+## Stage 13: Size Presets, Package Tree, And Lightweight Layout
+
+Goal: align Manager and runtime models with package-tree browsing, author-defined size presets, anchor + offset placement, and lightweight desktop layout actions.
+
+Build:
+
+- WidgetDefinition size preset metadata
+- WidgetInstance selected size preset
+- Anchor + offset placement model for layout persistence
+- migration from existing absolute bounds to anchor + offset plus selected preset
+- Widget Library React page using package tree + Widget Definition details
+- Running Widgets React page for active instance management
+- Desktop Layout React page for lock, restore default, reset positions, and reload diagnostics
+- ManagerBridge methods for selecting size preset, updating placement, and layout actions
+
+Acceptance:
+
+- users cannot enter arbitrary widget width and height in normal Manager UI
+- each widget exposes author-defined size presets
+- running widget instances can switch size preset
+- layout saves automatically after user placement
+- layout persistence stores anchor + offset
+- Widget Library click shows definition details, not running instance config
+- Running Widgets manages concrete instances
+- Desktop Layout contains only lightweight layout-level actions
