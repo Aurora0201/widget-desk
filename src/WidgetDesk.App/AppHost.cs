@@ -178,6 +178,22 @@ public sealed class AppHost : IDisposable
         return _pluginHost?.WidgetRegistry ?? new Dictionary<string, WidgetDefinition>(StringComparer.OrdinalIgnoreCase);
     }
 
+    public IReadOnlyList<string> GetInstalledThemeIds()
+    {
+        if (_configStore is null || !Directory.Exists(_configStore.ThemesDirectory))
+        {
+            return [];
+        }
+
+        return Directory
+            .EnumerateFiles(_configStore.ThemesDirectory, "*.json", SearchOption.TopDirectoryOnly)
+            .Select(Path.GetFileNameWithoutExtension)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Cast<string>()
+            .OrderBy(id => id, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
     public JsonObject GetWidgetSettings(string instanceId)
     {
         return _configStore?.GetWidgetSettings(instanceId) ?? new JsonObject();

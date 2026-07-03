@@ -563,6 +563,26 @@ public sealed class CoreRuntimeTests
         Assert.Contains("mock weather", card.Description, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void ManagerPresentation_BuildsPackageOwnedThemeList()
+    {
+        var definitions = new Dictionary<string, WidgetDefinition>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["core.clock"] = new("core.clock", "Clock", "wpf", new System.Windows.Size(320, 150), WidgetInteractionMode.Passive, true, ["time.now"], ["data.time.read"]),
+            ["core.weather"] = new("core.weather", "Weather", "webview2", new System.Windows.Size(360, 220), WidgetInteractionMode.Passive, true, ["weather.current"], ["data.weather.read"])
+        };
+
+        var packages = ManagerPresentation.BuildThemePackages(["minimal-solid", "macos-glass"], "macos-glass", definitions);
+
+        var package = Assert.Single(packages);
+        Assert.Equal("widgetdesk.core", package.PackageId);
+        Assert.Equal("System Widgets", package.PackageName);
+        Assert.Equal(2, package.WidgetCount);
+        Assert.Equal(2, package.Themes.Count);
+        Assert.Contains(package.Themes, theme => theme.ThemeId == "macos-glass" && theme.IsCurrent);
+        Assert.Contains(package.Themes, theme => theme.ThemeId == "minimal-solid" && !theme.IsCurrent);
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTimeOffset.Now.AddSeconds(3);

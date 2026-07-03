@@ -44,6 +44,11 @@ public partial class App : System.Windows.Application
                 await RunSmokeMvpPackageAsync();
                 Shutdown(0);
             }
+
+            if (args.Contains("--show-manager", StringComparer.OrdinalIgnoreCase))
+            {
+                _host.ShowManager();
+            }
         }
         catch (Exception ex)
         {

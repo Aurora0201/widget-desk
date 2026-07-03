@@ -12,6 +12,8 @@ public sealed class ManagerWindow : Window
     private readonly AppHost _host;
     private readonly TextBlock _status = new();
     private readonly TextBlock _overview = new();
+    private readonly WrapPanel _overviewMetrics = new();
+    private readonly StackPanel _themePackages = new();
     private readonly ListBox _desktopWidgets = new();
     private readonly ListBox _widgetLibrary = new();
     private readonly DataGrid _developerGrid = new();
@@ -40,12 +42,18 @@ public sealed class ManagerWindow : Window
         MinWidth = 760;
         MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Background = new SolidColorBrush(Color.FromRgb(246, 247, 249));
+        Background = Brush("#F4F6F8");
 
         _editMode.Items.Add("Passive");
         _editMode.Items.Add("Interactive");
 
-        var root = new DockPanel { Margin = new Thickness(18) };
+        Resources.Add(typeof(Button), BuildButtonStyle());
+        Resources.Add(typeof(TabControl), BuildTabControlStyle());
+        Resources.Add(typeof(TabItem), BuildTabItemStyle());
+        Resources.Add(typeof(ListBox), BuildListBoxStyle());
+        Resources.Add(typeof(ListBoxItem), BuildListBoxItemStyle());
+
+        var root = new DockPanel { Margin = new Thickness(22) };
         DockPanel.SetDock(_status, Dock.Bottom);
         var header = BuildHeader();
         DockPanel.SetDock(header, Dock.Top);
@@ -53,8 +61,9 @@ public sealed class ManagerWindow : Window
 
         _status.Visibility = Visibility.Collapsed;
         _status.TextWrapping = TextWrapping.Wrap;
-        _status.Background = Brushes.White;
-        _status.Padding = new Thickness(12);
+        _status.Background = Brush("#FFF7EA");
+        _status.Foreground = Brush("#5F3B00");
+        _status.Padding = new Thickness(12, 10, 12, 10);
         _status.Margin = new Thickness(0, 10, 0, 0);
         root.Children.Add(_status);
 
@@ -73,10 +82,10 @@ public sealed class ManagerWindow : Window
 
     private UIElement BuildHeader()
     {
-        var panel = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+        var panel = new DockPanel { Margin = new Thickness(0, 0, 0, 16) };
         var title = new StackPanel();
-        title.Children.Add(new TextBlock { Text = "WidgetDesk Manager", FontSize = 28, FontWeight = FontWeights.Bold });
-        title.Children.Add(new TextBlock { Text = "Manage desktop widgets, themes, settings, and diagnostics.", Foreground = Brushes.DimGray, Margin = new Thickness(0, 3, 0, 0) });
+        title.Children.Add(new TextBlock { Text = "WidgetDesk Manager", FontSize = 28, FontWeight = FontWeights.Bold, Foreground = Brush("#111827") });
+        title.Children.Add(new TextBlock { Text = "Manage skin packages, desktop widgets, package themes, and diagnostics.", Foreground = Brush("#586170"), Margin = new Thickness(0, 3, 0, 0) });
         panel.Children.Add(title);
 
         var commands = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
@@ -91,21 +100,37 @@ public sealed class ManagerWindow : Window
 
     private UIElement BuildOverviewPage()
     {
-        var stack = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
-        stack.Children.Add(SectionTitle("Current State"));
-        _overview.TextWrapping = TextWrapping.Wrap;
-        _overview.FontSize = 15;
-        _overview.Margin = new Thickness(0, 0, 0, 16);
-        stack.Children.Add(_overview);
+        var stack = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
 
-        stack.Children.Add(SectionTitle("Quick Actions"));
+        stack.Children.Add(SectionTitle("Installed Skin Packages"));
+        stack.Children.Add(new TextBlock { Text = "Packages own their themes. Choose a skin inside its package; global themes are intentionally not part of the model.", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#586170"), Margin = new Thickness(0, 0, 0, 10) });
+        _themePackages.Margin = new Thickness(0, 0, 0, 14);
+        stack.Children.Add(_themePackages);
+
+        var summary = new Border
+        {
+            Background = Brushes.White,
+            BorderBrush = Brush("#DDE3EA"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(16),
+            Margin = new Thickness(0, 0, 0, 14)
+        };
+        var summaryStack = new StackPanel();
+        summaryStack.Children.Add(new TextBlock { Text = "Runtime Status", FontSize = 17, FontWeight = FontWeights.SemiBold, Foreground = Brush("#111827") });
+        summaryStack.Children.Add(new TextBlock { Text = "Use this when checking what is currently running before changing layout or editing widgets.", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#586170"), Margin = new Thickness(0, 4, 0, 12) });
+        _overviewMetrics.Margin = new Thickness(0, 0, 0, 0);
+        summaryStack.Children.Add(_overviewMetrics);
+        summary.Child = summaryStack;
+        stack.Children.Add(summary);
+
+        stack.Children.Add(SectionTitle("Common Actions"));
         var commands = new WrapPanel();
-        commands.Children.Add(MakeButton("Enter or exit edit mode", () => { _host.ToggleEditMode(); return Task.CompletedTask; }));
-        commands.Children.Add(MakeButton("Use Glass theme", () => _host.SwitchThemeAsync("macos-glass")));
-        commands.Children.Add(MakeButton("Use Solid theme", () => _host.SwitchThemeAsync("minimal-solid")));
+        commands.Children.Add(MakeButton("Toggle edit mode", () => { _host.ToggleEditMode(); return Task.CompletedTask; }));
         commands.Children.Add(MakeButton("Reload desktop widgets", () => _host.ReloadLayoutAsync()));
+        commands.Children.Add(MakeButton("Open config folder", () => { _host.OpenConfigFolder(); return Task.CompletedTask; }));
         stack.Children.Add(commands);
-        return new ScrollViewer { Content = stack };
+        return new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     }
 
     private UIElement BuildDesktopWidgetsPage()
@@ -143,8 +168,8 @@ public sealed class ManagerWindow : Window
     private UIElement BuildThemesPage()
     {
         var stack = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
-        stack.Children.Add(SectionTitle("Theme"));
-        stack.Children.Add(new TextBlock { Text = "Theme changes use ThemeEngine and apply to WPF and Web widgets.", Foreground = Brushes.DimGray, Margin = new Thickness(0, 0, 0, 10) });
+        stack.Children.Add(SectionTitle("Package Themes"));
+        stack.Children.Add(new TextBlock { Text = "Theme changes use ThemeEngine and apply inside the owning package.", Foreground = Brush("#586170"), Margin = new Thickness(0, 0, 0, 10) });
         var buttons = new WrapPanel();
         buttons.Children.Add(MakeButton("macOS Glass", () => _host.SwitchThemeAsync("macos-glass")));
         buttons.Children.Add(MakeButton("Minimal Solid", () => _host.SwitchThemeAsync("minimal-solid")));
@@ -322,6 +347,7 @@ public sealed class ManagerWindow : Window
             var layoutItems = _host.GetLayoutItems();
             var rows = ManagerPresentation.BuildDesktopWidgets(layoutItems, definitions);
             var cards = ManagerPresentation.BuildWidgetLibrary(definitions);
+            var themePackages = ManagerPresentation.BuildThemePackages(_host.GetInstalledThemeIds(), _host.CurrentThemeId, definitions);
 
             _desktopWidgets.Items.Clear();
             foreach (var row in rows)
@@ -337,7 +363,7 @@ public sealed class ManagerWindow : Window
 
             _developerGrid.ItemsSource = null;
             _developerGrid.ItemsSource = layoutItems;
-            UpdateOverview(rows, cards);
+            UpdateOverview(rows, cards, themePackages);
             UpdateDeveloperStatus();
             SelectInstanceOrClear(preferredInstanceId ?? _selectedInstanceId);
         }
@@ -440,17 +466,122 @@ public sealed class ManagerWindow : Window
         return border;
     }
 
-    private void UpdateOverview(IReadOnlyList<ManagerDesktopWidgetRow> rows, IReadOnlyList<ManagerWidgetCard> cards)
+    private void UpdateOverview(
+        IReadOnlyList<ManagerDesktopWidgetRow> rows,
+        IReadOnlyList<ManagerWidgetCard> cards,
+        IReadOnlyList<ManagerThemePackage> themePackages)
     {
         var webCount = rows.Count(row => row.Source.Renderer.Equals("webview2", StringComparison.OrdinalIgnoreCase));
-        _overview.Text = $"""
-Edit mode: {(_host.IsEditMode ? "On" : "Off")}
-Current theme: {_host.CurrentThemeId}
-Desktop Widgets: {rows.Count}
-Web Widgets: {webCount}
-Available widgets: {cards.Count}
-Data status: Running
-""";
+        _overviewMetrics.Children.Clear();
+        _overviewMetrics.Children.Add(BuildMetric("Edit mode", _host.IsEditMode ? "On" : "Off"));
+        _overviewMetrics.Children.Add(BuildMetric("Current package theme", ManagerPresentation.GetThemeName(_host.CurrentThemeId)));
+        _overviewMetrics.Children.Add(BuildMetric("Desktop widgets", rows.Count.ToString()));
+        _overviewMetrics.Children.Add(BuildMetric("Web widgets", webCount.ToString()));
+        _overviewMetrics.Children.Add(BuildMetric("Available widgets", cards.Count.ToString()));
+        _overviewMetrics.Children.Add(BuildMetric("Data status", "Running"));
+
+        _themePackages.Children.Clear();
+        foreach (var package in themePackages)
+        {
+            _themePackages.Children.Add(BuildThemePackageCard(package));
+        }
+    }
+
+    private UIElement BuildMetric(string label, string value)
+    {
+        var border = new Border
+        {
+            Width = 138,
+            MinHeight = 70,
+            Background = Brush("#F7F9FC"),
+            BorderBrush = Brush("#E2E8F0"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(12, 10, 12, 10),
+            Margin = new Thickness(0, 0, 10, 10)
+        };
+
+        var stack = new StackPanel();
+        stack.Children.Add(new TextBlock { Text = value, FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = Brush("#111827"), TextWrapping = TextWrapping.Wrap });
+        stack.Children.Add(new TextBlock { Text = label, FontSize = 12, Foreground = Brush("#586170"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+        border.Child = stack;
+        return border;
+    }
+
+    private UIElement BuildThemePackageCard(ManagerThemePackage package)
+    {
+        var border = new Border
+        {
+            Background = Brushes.White,
+            BorderBrush = Brush("#DDE3EA"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(16),
+            Margin = new Thickness(0, 0, 0, 12)
+        };
+
+        var root = new StackPanel();
+        var header = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 12) };
+        var count = new Border
+        {
+            Background = Brush("#EEF3F7"),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(10, 4, 10, 5),
+            Child = new TextBlock { Text = $"{package.Themes.Count} skins", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Brush("#334155") }
+        };
+        DockPanel.SetDock(count, Dock.Right);
+        header.Children.Add(count);
+
+        var title = new StackPanel();
+        title.Children.Add(new TextBlock { Text = package.PackageName, FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = Brush("#111827") });
+        title.Children.Add(new TextBlock { Text = $"{package.WidgetCount} widgets · {package.Description}", Foreground = Brush("#586170"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 14, 0) });
+        header.Children.Add(title);
+        root.Children.Add(header);
+
+        var themes = new WrapPanel();
+        foreach (var theme in package.Themes)
+        {
+            themes.Children.Add(BuildPackageThemeTile(theme));
+        }
+        root.Children.Add(themes);
+
+        border.Child = root;
+        return border;
+    }
+
+    private UIElement BuildPackageThemeTile(ManagerPackageTheme theme)
+    {
+        var border = new Border
+        {
+            Width = 244,
+            MinHeight = 112,
+            Background = theme.IsCurrent ? Brush("#F1F7F7") : Brush("#FAFBFC"),
+            BorderBrush = theme.IsCurrent ? Brush("#116D6E") : Brush("#E2E8F0"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(12),
+            Margin = new Thickness(0, 0, 10, 10)
+        };
+
+        var stack = new StackPanel();
+        var swatch = new Border
+        {
+            Width = 34,
+            Height = 18,
+            CornerRadius = new CornerRadius(5),
+            Background = Brush(theme.Accent),
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        stack.Children.Add(swatch);
+        stack.Children.Add(new TextBlock { Text = theme.Name, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Brush("#111827") });
+        stack.Children.Add(new TextBlock { Text = theme.Description, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#586170"), FontSize = 12, Margin = new Thickness(0, 4, 0, 10) });
+
+        var action = SmallButton(theme.IsCurrent ? "In use" : "Apply", () => _host.SwitchThemeAsync(theme.ThemeId));
+        action.IsEnabled = !theme.IsCurrent;
+        stack.Children.Add(action);
+
+        border.Child = stack;
+        return border;
     }
 
     private void UpdateDeveloperStatus()
@@ -619,11 +750,159 @@ Widgets ({_host.CurrentWidgets.Count} running):
         _status.Visibility = Visibility.Visible;
     }
 
+    private static Style BuildButtonStyle()
+    {
+        var style = new Style(typeof(Button));
+        style.Setters.Add(new Setter(Control.ForegroundProperty, Brush("#111827")));
+        style.Setters.Add(new Setter(Control.BackgroundProperty, Brush("#FFFFFF")));
+        style.Setters.Add(new Setter(Control.BorderBrushProperty, Brush("#CBD5E1")));
+        style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(12, 7, 12, 7)));
+        style.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.SemiBold));
+        style.Setters.Add(new Setter(Control.FontSizeProperty, 12.5));
+        style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 34.0));
+        style.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, 92.0));
+        style.Setters.Add(new Setter(Control.TemplateProperty, RoundedButtonTemplate()));
+
+        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        hover.Setters.Add(new Setter(Control.BackgroundProperty, Brush("#F1F5F9")));
+        hover.Setters.Add(new Setter(Control.BorderBrushProperty, Brush("#94A3B8")));
+        style.Triggers.Add(hover);
+
+        var pressed = new Trigger { Property = Button.IsPressedProperty, Value = true };
+        pressed.Setters.Add(new Setter(Control.BackgroundProperty, Brush("#E2E8F0")));
+        style.Triggers.Add(pressed);
+
+        var disabled = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
+        disabled.Setters.Add(new Setter(Control.ForegroundProperty, Brush("#94A3B8")));
+        disabled.Setters.Add(new Setter(Control.BackgroundProperty, Brush("#F8FAFC")));
+        disabled.Setters.Add(new Setter(Control.BorderBrushProperty, Brush("#E2E8F0")));
+        style.Triggers.Add(disabled);
+
+        return style;
+    }
+
+    private static ControlTemplate RoundedButtonTemplate()
+    {
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.Name = "ButtonChrome";
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(7));
+        border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+        border.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Control.BorderBrushProperty));
+        border.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Control.BorderThicknessProperty));
+
+        var content = new FrameworkElementFactory(typeof(ContentPresenter));
+        content.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        content.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        content.SetValue(ContentPresenter.MarginProperty, new TemplateBindingExtension(Control.PaddingProperty));
+        border.AppendChild(content);
+
+        return new ControlTemplate(typeof(Button)) { VisualTree = border };
+    }
+
+    private static Style BuildTabControlStyle()
+    {
+        var style = new Style(typeof(TabControl));
+        style.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.Transparent));
+        style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
+        return style;
+    }
+
+    private static Style BuildTabItemStyle()
+    {
+        var style = new Style(typeof(TabItem));
+        style.Setters.Add(new Setter(Control.ForegroundProperty, Brush("#475569")));
+        style.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.Transparent));
+        style.Setters.Add(new Setter(Control.BorderBrushProperty, Brushes.Transparent));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(12, 8, 12, 8)));
+        style.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.SemiBold));
+        style.Setters.Add(new Setter(Control.FontSizeProperty, 12.5));
+        style.Setters.Add(new Setter(Control.TemplateProperty, TabItemTemplate()));
+
+        var selected = new Trigger { Property = TabItem.IsSelectedProperty, Value = true };
+        selected.Setters.Add(new Setter(Control.ForegroundProperty, Brush("#0F172A")));
+        selected.Setters.Add(new Setter(Control.BackgroundProperty, Brush("#FFFFFF")));
+        selected.Setters.Add(new Setter(Control.BorderBrushProperty, Brush("#CBD5E1")));
+        style.Triggers.Add(selected);
+
+        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        hover.Setters.Add(new Setter(Control.ForegroundProperty, Brush("#0F172A")));
+        hover.Setters.Add(new Setter(Control.BackgroundProperty, Brush("#EEF3F7")));
+        style.Triggers.Add(hover);
+
+        return style;
+    }
+
+    private static ControlTemplate TabItemTemplate()
+    {
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+        border.SetValue(Border.MarginProperty, new Thickness(0, 0, 6, 0));
+        border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+        border.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Control.BorderBrushProperty));
+        border.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Control.BorderThicknessProperty));
+
+        var content = new FrameworkElementFactory(typeof(ContentPresenter));
+        content.SetValue(ContentPresenter.ContentSourceProperty, "Header");
+        content.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        content.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        content.SetValue(ContentPresenter.MarginProperty, new TemplateBindingExtension(Control.PaddingProperty));
+        border.AppendChild(content);
+
+        return new ControlTemplate(typeof(TabItem)) { VisualTree = border };
+    }
+
+    private static Style BuildListBoxStyle()
+    {
+        var style = new Style(typeof(ListBox));
+        style.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.Transparent));
+        style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
+        return style;
+    }
+
+    private static Style BuildListBoxItemStyle()
+    {
+        var style = new Style(typeof(ListBoxItem));
+        style.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.Transparent));
+        style.Setters.Add(new Setter(Control.BorderBrushProperty, Brushes.Transparent));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
+        style.Setters.Add(new Setter(Control.TemplateProperty, ListBoxItemTemplate()));
+
+        var selected = new Trigger { Property = ListBoxItem.IsSelectedProperty, Value = true };
+        selected.Setters.Add(new Setter(Control.BorderBrushProperty, Brush("#116D6E")));
+        style.Triggers.Add(selected);
+
+        return style;
+    }
+
+    private static ControlTemplate ListBoxItemTemplate()
+    {
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+        border.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Control.BorderBrushProperty));
+        border.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+        border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
+
+        var content = new FrameworkElementFactory(typeof(ContentPresenter));
+        border.AppendChild(content);
+
+        return new ControlTemplate(typeof(ListBoxItem)) { VisualTree = border };
+    }
+
+    private static SolidColorBrush Brush(string hex)
+    {
+        return (SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
+    }
+
     private static TextBlock SectionTitle(string text) => new()
     {
         Text = text,
         FontSize = 18,
         FontWeight = FontWeights.SemiBold,
+        Foreground = Brush("#111827"),
         Margin = new Thickness(0, 0, 0, 8)
     };
 

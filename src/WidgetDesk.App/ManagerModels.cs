@@ -24,8 +24,23 @@ public sealed record ManagerDesktopWidgetRow(
     string PositionLabel,
     LayoutWidgetItem Source);
 
+public sealed record ManagerThemePackage(
+    string PackageId,
+    string PackageName,
+    string Description,
+    IReadOnlyList<ManagerPackageTheme> Themes,
+    int WidgetCount);
+
+public sealed record ManagerPackageTheme(
+    string ThemeId,
+    string Name,
+    string Description,
+    string Accent,
+    bool IsCurrent);
+
 public static class ManagerPresentation
 {
+    public const string BuiltInPackageId = "widgetdesk.core";
     public const string BuiltInPackageName = "System Widgets";
 
     public static IReadOnlyList<ManagerWidgetCard> BuildWidgetLibrary(IReadOnlyDictionary<string, WidgetDefinition> definitions)
@@ -75,6 +90,38 @@ public static class ManagerPresentation
             .ToList();
     }
 
+    public static IReadOnlyList<ManagerThemePackage> BuildThemePackages(
+        IEnumerable<string> installedThemeIds,
+        string currentThemeId,
+        IReadOnlyDictionary<string, WidgetDefinition> definitions)
+    {
+        var installed = installedThemeIds
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(id => id)
+            .ToList();
+
+        if (installed.Count == 0)
+        {
+            installed.Add("macos-glass");
+        }
+
+        return
+        [
+            new ManagerThemePackage(
+                BuiltInPackageId,
+                BuiltInPackageName,
+                "Built-in WidgetDesk skin package for the core desktop widgets.",
+                installed.Select(id => new ManagerPackageTheme(
+                    id,
+                    GetThemeName(id),
+                    GetThemeDescription(id),
+                    GetThemeAccent(id),
+                    id.Equals(currentThemeId, StringComparison.OrdinalIgnoreCase))).ToList(),
+                definitions.Count)
+        ];
+    }
+
     public static string GetGroupName(WidgetDefinition definition) => definition.Id switch
     {
         "core.clock" or "core.calendar" => "Time And Date",
@@ -92,6 +139,27 @@ public static class ManagerPresentation
         "core.weather" => "Show mock weather information through a local Web Widget.",
         "core.launcher" => "Open common local apps from the desktop.",
         _ => "Desktop widget"
+    };
+
+    public static string GetThemeName(string themeId) => themeId switch
+    {
+        "macos-glass" => "macOS Glass",
+        "minimal-solid" => "Minimal Solid",
+        _ => ToTitle(themeId.Replace('-', ' '))
+    };
+
+    public static string GetThemeDescription(string themeId) => themeId switch
+    {
+        "macos-glass" => "Translucent dark glass surface for the built-in package.",
+        "minimal-solid" => "Quiet solid surface for focused desktop use.",
+        _ => "Package theme"
+    };
+
+    public static string GetThemeAccent(string themeId) => themeId switch
+    {
+        "macos-glass" => "#7AA2FF",
+        "minimal-solid" => "#116D6E",
+        _ => "#626A73"
     };
 
     public static string FormatInteraction(string interactionMode)
