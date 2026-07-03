@@ -1,9 +1,12 @@
 using System.IO;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
 
 namespace WidgetDesk.App;
 
@@ -11,9 +14,7 @@ public sealed class ManagerWindow : Window
 {
     private readonly AppHost _host;
     private readonly TextBlock _status = new();
-    private readonly TextBlock _overview = new();
-    private readonly WrapPanel _overviewMetrics = new();
-    private readonly StackPanel _themePackages = new();
+    private readonly WebView2 _overviewWeb = new();
     private readonly ListBox _desktopWidgets = new();
     private readonly ListBox _widgetLibrary = new();
     private readonly DataGrid _developerGrid = new();
@@ -100,37 +101,11 @@ public sealed class ManagerWindow : Window
 
     private UIElement BuildOverviewPage()
     {
-        var stack = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
-
-        stack.Children.Add(SectionTitle("Installed Skin Packages"));
-        stack.Children.Add(new TextBlock { Text = "Packages own their themes. Choose a skin inside its package; global themes are intentionally not part of the model.", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#586170"), Margin = new Thickness(0, 0, 0, 10) });
-        _themePackages.Margin = new Thickness(0, 0, 0, 14);
-        stack.Children.Add(_themePackages);
-
-        var summary = new Border
-        {
-            Background = Brushes.White,
-            BorderBrush = Brush("#DDE3EA"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(16),
-            Margin = new Thickness(0, 0, 0, 14)
-        };
-        var summaryStack = new StackPanel();
-        summaryStack.Children.Add(new TextBlock { Text = "Runtime Status", FontSize = 17, FontWeight = FontWeights.SemiBold, Foreground = Brush("#111827") });
-        summaryStack.Children.Add(new TextBlock { Text = "Use this when checking what is currently running before changing layout or editing widgets.", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#586170"), Margin = new Thickness(0, 4, 0, 12) });
-        _overviewMetrics.Margin = new Thickness(0, 0, 0, 0);
-        summaryStack.Children.Add(_overviewMetrics);
-        summary.Child = summaryStack;
-        stack.Children.Add(summary);
-
-        stack.Children.Add(SectionTitle("Common Actions"));
-        var commands = new WrapPanel();
-        commands.Children.Add(MakeButton("Toggle edit mode", () => { _host.ToggleEditMode(); return Task.CompletedTask; }));
-        commands.Children.Add(MakeButton("Reload desktop widgets", () => _host.ReloadLayoutAsync()));
-        commands.Children.Add(MakeButton("Open config folder", () => { _host.OpenConfigFolder(); return Task.CompletedTask; }));
-        stack.Children.Add(commands);
-        return new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        _overviewWeb.Margin = new Thickness(0, 14, 0, 0);
+        _overviewWeb.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0, 244, 246, 248);
+        _overviewWeb.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _overviewWeb.VerticalAlignment = VerticalAlignment.Stretch;
+        return _overviewWeb;
     }
 
     private UIElement BuildDesktopWidgetsPage()
@@ -363,7 +338,7 @@ public sealed class ManagerWindow : Window
 
             _developerGrid.ItemsSource = null;
             _developerGrid.ItemsSource = layoutItems;
-            UpdateOverview(rows, cards, themePackages);
+            await UpdateOverviewAsync(rows, cards, themePackages);
             UpdateDeveloperStatus();
             SelectInstanceOrClear(preferredInstanceId ?? _selectedInstanceId);
         }
@@ -466,25 +441,345 @@ public sealed class ManagerWindow : Window
         return border;
     }
 
-    private void UpdateOverview(
+    private async Task UpdateOverviewAsync(
+        IReadOnlyList<ManagerDesktopWidgetRow> rows,
+        IReadOnlyList<ManagerWidgetCard> cards,
+        IReadOnlyList<ManagerThemePackage> themePackages)
+    {
+        await EnsureOverviewWebAsync();
+        _overviewWeb.NavigateToString(BuildOverviewHtml(rows, cards, themePackages));
+    }
+
+    private async Task EnsureOverviewWebAsync()
+    {
+        if (_overviewWeb.CoreWebView2 is not null)
+        {
+            return;
+        }
+
+        await _overviewWeb.EnsureCoreWebView2Async();
+        var core = _overviewWeb.CoreWebView2;
+        if (core is null)
+        {
+            return;
+        }
+
+        core.Settings.AreDefaultContextMenusEnabled = false;
+        core.Settings.AreDevToolsEnabled = true;
+        core.WebMessageReceived += OnOverviewWebMessageReceived;
+    }
+
+    private async void OnOverviewWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(e.WebMessageAsJson);
+            var root = document.RootElement;
+            var action = root.TryGetProperty("action", out var actionElement) ? actionElement.GetString() : "";
+            switch (action)
+            {
+                case "toggleEdit":
+                    _host.ToggleEditMode();
+                    SetStatus("Edit mode toggled.");
+                    break;
+                case "reloadLayout":
+                    await _host.ReloadLayoutAsync();
+                    SetStatus("Desktop widgets reloaded.");
+                    break;
+                case "openConfig":
+                    _host.OpenConfigFolder();
+                    SetStatus("Config folder opened.");
+                    break;
+                case "switchTheme":
+                    var themeId = root.TryGetProperty("themeId", out var themeElement) ? themeElement.GetString() : "";
+                    if (!string.IsNullOrWhiteSpace(themeId))
+                    {
+                        await _host.SwitchThemeAsync(themeId);
+                        SetStatus($"Applied {ManagerPresentation.GetThemeName(themeId)}.");
+                    }
+                    break;
+            }
+
+            await RefreshManagerAsync(_selectedInstanceId);
+        }
+        catch (Exception ex)
+        {
+            ShowManagerError("Overview action failed", ex);
+        }
+    }
+
+    private string BuildOverviewHtml(
         IReadOnlyList<ManagerDesktopWidgetRow> rows,
         IReadOnlyList<ManagerWidgetCard> cards,
         IReadOnlyList<ManagerThemePackage> themePackages)
     {
         var webCount = rows.Count(row => row.Source.Renderer.Equals("webview2", StringComparison.OrdinalIgnoreCase));
-        _overviewMetrics.Children.Clear();
-        _overviewMetrics.Children.Add(BuildMetric("Edit mode", _host.IsEditMode ? "On" : "Off"));
-        _overviewMetrics.Children.Add(BuildMetric("Current package theme", ManagerPresentation.GetThemeName(_host.CurrentThemeId)));
-        _overviewMetrics.Children.Add(BuildMetric("Desktop widgets", rows.Count.ToString()));
-        _overviewMetrics.Children.Add(BuildMetric("Web widgets", webCount.ToString()));
-        _overviewMetrics.Children.Add(BuildMetric("Available widgets", cards.Count.ToString()));
-        _overviewMetrics.Children.Add(BuildMetric("Data status", "Running"));
-
-        _themePackages.Children.Clear();
-        foreach (var package in themePackages)
+        var state = new
         {
-            _themePackages.Children.Add(BuildThemePackageCard(package));
-        }
+            editMode = _host.IsEditMode ? "On" : "Off",
+            currentThemeName = ManagerPresentation.GetThemeName(_host.CurrentThemeId),
+            desktopWidgets = rows.Count,
+            webWidgets = webCount,
+            availableWidgets = cards.Count,
+            packages = themePackages.Select(package => new
+            {
+                packageId = package.PackageId,
+                packageName = package.PackageName,
+                description = package.Description,
+                widgetCount = package.WidgetCount,
+                themes = package.Themes.Select(theme => new
+                {
+                    themeId = theme.ThemeId,
+                    name = theme.Name,
+                    description = theme.Description,
+                    accent = theme.Accent,
+                    isCurrent = theme.IsCurrent
+                })
+            })
+        };
+        var json = JsonSerializer.Serialize(state, new JsonSerializerOptions
+        {
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        });
+
+        return $$"""
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f6f8;
+      --panel: #ffffff;
+      --panel-2: #f8fafc;
+      --line: #dbe3ec;
+      --line-strong: #b8c5d4;
+      --ink: #111827;
+      --muted: #526173;
+      --soft: #eef3f7;
+      --accent: #116d6e;
+      --accent-ink: #0b4a4b;
+      --blue: #7aa2ff;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      font-size: 14px;
+    }
+    body { overflow: auto; }
+    .page { padding: 2px 0 24px; }
+    .headline {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 0 0 12px;
+    }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: 22px; line-height: 1.15; letter-spacing: 0; }
+    .lede { color: var(--muted); margin-top: 6px; max-width: 760px; line-height: 1.45; }
+    .status-pill {
+      flex: 0 0 auto;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--accent-ink);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .package {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .package-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+      padding: 17px 18px 12px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, #ffffff 0%, #fbfcfe 100%);
+    }
+    .package-title { font-size: 20px; font-weight: 800; line-height: 1.2; }
+    .package-meta { margin-top: 4px; color: var(--muted); font-weight: 600; }
+    .count {
+      background: var(--soft);
+      border-radius: 999px;
+      padding: 7px 11px;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      padding: 12px 16px 16px;
+    }
+    .theme {
+      min-height: 132px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel-2);
+      padding: 13px;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      gap: 8px;
+    }
+    .theme.current {
+      background: #f0f8f8;
+      border-color: var(--accent);
+    }
+    .swatch {
+      width: 36px;
+      height: 18px;
+      border-radius: 6px;
+      border: 1px solid rgba(0,0,0,.08);
+    }
+    .theme-name { font-size: 16px; font-weight: 800; line-height: 1.2; }
+    .theme-desc { color: var(--muted); line-height: 1.35; font-weight: 600; }
+    button {
+      width: 100%;
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+      min-height: 34px;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    button:hover { background: #f1f5f9; border-color: #91a2b6; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button[disabled] {
+      cursor: default;
+      color: #718096;
+      background: #f5f8fb;
+      border-color: #dbe3ec;
+    }
+    .lower {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 280px;
+      gap: 14px;
+      align-items: start;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .panel h2 { font-size: 17px; line-height: 1.2; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+      gap: 9px;
+      margin-top: 12px;
+    }
+    .metric {
+      min-height: 72px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--panel-2);
+      padding: 10px 11px;
+    }
+    .metric strong { display: block; font-size: 18px; line-height: 1.15; }
+    .metric span { display: block; color: var(--muted); margin-top: 5px; font-size: 12px; font-weight: 700; }
+    .actions {
+      display: grid;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    @media (max-width: 760px) {
+      .headline, .package-head { display: block; }
+      .status-pill, .count { display: inline-block; margin-top: 10px; }
+      .lower { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="headline">
+      <div>
+        <h1>Installed Skin Packages</h1>
+        <p class="lede">Packages own their themes. Choose a skin inside its package first; widget and layout operations stay secondary.</p>
+      </div>
+      <div class="status-pill">Current: <span id="currentTheme"></span></div>
+    </section>
+    <section id="packages"></section>
+    <section class="lower">
+      <div class="panel">
+        <h2>Runtime Status</h2>
+        <p class="lede">Check what is running before changing layout or entering edit mode.</p>
+        <div class="metrics" id="metrics"></div>
+      </div>
+      <aside class="panel">
+        <h2>Common Actions</h2>
+        <div class="actions">
+          <button data-action="toggleEdit">Toggle edit mode</button>
+          <button data-action="reloadLayout">Reload desktop widgets</button>
+          <button data-action="openConfig">Open config folder</button>
+        </div>
+      </aside>
+    </section>
+  </main>
+  <script>
+    const state = {{json}};
+    const post = (payload) => chrome.webview.postMessage(payload);
+    document.getElementById('currentTheme').textContent = state.currentThemeName;
+    document.getElementById('packages').innerHTML = state.packages.map(pkg => `
+      <article class="package">
+        <header class="package-head">
+          <div>
+            <div class="package-title">${pkg.packageName}</div>
+            <div class="package-meta">${pkg.widgetCount} widgets · ${pkg.description}</div>
+          </div>
+          <div class="count">${pkg.themes.length} skins</div>
+        </header>
+        <div class="theme-grid">
+          ${pkg.themes.map(theme => `
+            <section class="theme ${theme.isCurrent ? 'current' : ''}">
+              <div class="swatch" style="background:${theme.accent}"></div>
+              <div class="theme-name">${theme.name}</div>
+              <p class="theme-desc">${theme.description}</p>
+              <button ${theme.isCurrent ? 'disabled' : ''} data-action="switchTheme" data-theme-id="${theme.themeId}">
+                ${theme.isCurrent ? 'In use' : 'Apply'}
+              </button>
+            </section>
+          `).join('')}
+        </div>
+      </article>
+    `).join('');
+    const metrics = [
+      ['Edit mode', state.editMode],
+      ['Desktop widgets', state.desktopWidgets],
+      ['Web widgets', state.webWidgets],
+      ['Available widgets', state.availableWidgets],
+      ['Data status', 'Running']
+    ];
+    document.getElementById('metrics').innerHTML = metrics.map(([label, value]) => `
+      <div class="metric"><strong>${value}</strong><span>${label}</span></div>
+    `).join('');
+    document.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-action]');
+      if (!button || button.disabled) return;
+      post({ action: button.dataset.action, themeId: button.dataset.themeId || null });
+    });
+  </script>
+</body>
+</html>
+""";
     }
 
     private UIElement BuildMetric(string label, string value)
