@@ -38,6 +38,8 @@ import {
   CardTitle
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { Toaster } from "@/components/ui/sonner";
+import { toast } from "sonner";
 import { invokeManager } from "./bridge";
 import type { ManagerState, RunningWidget, WidgetDefinitionSummary } from "./types";
 import "./styles.css";
@@ -61,8 +63,6 @@ function App() {
   const [state, setState] = useState<ManagerState | null>(null);
   const [selectedInstanceId, setSelectedInstanceId] = useState<string | null>(null);
   const [selectedWidgetType, setSelectedWidgetType] = useState<string | null>(null);
-  const [status, setStatus] = useState("");
-  const [error, setError] = useState("");
 
   const runningWidgets = state?.runningWidgets ?? state?.desktopWidgets ?? [];
   const selectedInstance = runningWidgets.find((widget) => widget.instanceId === selectedInstanceId) ?? runningWidgets[0] ?? null;
@@ -71,28 +71,31 @@ function App() {
     return all.find((widget) => widget.widgetType === selectedWidgetType) ?? all[0] ?? null;
   }, [selectedWidgetType, state]);
 
+  async function loadState() {
+    const next = await invokeManager<ManagerState>("manager.getState");
+    setState(next);
+    const nextRunning = next.runningWidgets ?? next.desktopWidgets;
+    if (!selectedInstanceId && nextRunning[0]) setSelectedInstanceId(nextRunning[0].instanceId);
+    const firstDefinition = next.packageTree?.[0]?.categories?.[0]?.widgets?.[0];
+    if (!selectedWidgetType && firstDefinition) setSelectedWidgetType(firstDefinition.widgetType);
+  }
+
   async function refresh(message = "") {
     try {
-      setError("");
-      const next = await invokeManager<ManagerState>("manager.getState");
-      setState(next);
-      if (message) setStatus(message);
-      const nextRunning = next.runningWidgets ?? next.desktopWidgets;
-      if (!selectedInstanceId && nextRunning[0]) setSelectedInstanceId(nextRunning[0].instanceId);
-      const firstDefinition = next.packageTree?.[0]?.categories?.[0]?.widgets?.[0];
-      if (!selectedWidgetType && firstDefinition) setSelectedWidgetType(firstDefinition.widgetType);
+      await loadState();
+      if (message) toast.success(message);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      toast.error(err instanceof Error ? err.message : String(err));
     }
   }
 
   async function run<T>(action: () => Promise<T>, message: string) {
     try {
-      setError("");
       await action();
-      await refresh(message);
+      await loadState();
+      toast.success(message);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      toast.error(err instanceof Error ? err.message : String(err));
     }
   }
 
@@ -102,14 +105,18 @@ function App() {
 
   if (!state) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-desk-bg text-sm font-semibold text-desk-muted">
-        Loading WidgetDesk Manager...
-      </main>
+      <>
+        <Toaster position="bottom-right" richColors closeButton />
+        <main className="flex min-h-screen items-center justify-center bg-desk-bg text-sm font-semibold text-desk-muted">
+          Loading WidgetDesk Manager...
+        </main>
+      </>
     );
   }
 
   return (
     <main className="manager-shell flex h-screen flex-col overflow-hidden bg-desk-bg text-desk-ink">
+      <Toaster position="bottom-right" richColors closeButton />
       <ResizeHandles />
       <DragBar />
       <div className="grid w-full flex-1 grid-cols-[236px_minmax(0,1fr)] overflow-hidden">
@@ -155,9 +162,6 @@ function App() {
           </header>
 
           <div className="manager-scroll flex-1 overflow-y-auto px-7 py-5">
-            {status && <Banner tone="success">{status}</Banner>}
-            {error && <Banner tone="error">{error}</Banner>}
-
             {page === "Overview" && <Overview state={state} run={run} />}
             {page === "Running Widgets" && <RunningWidgets widgets={runningWidgets as RunningWidget[]} selected={selectedInstance as RunningWidget | null} setSelectedId={setSelectedInstanceId} run={run} />}
             {page === "Desktop Layout" && <DesktopLayout state={state} run={run} />}
@@ -750,14 +754,6 @@ function Chip({ children, icon: Icon }: { children: React.ReactNode; icon: IconT
       <Icon size={13} />
       {children}
     </span>
-  );
-}
-
-function Banner({ children, tone }: { children: React.ReactNode; tone: "success" | "error" }) {
-  return (
-    <div className={`mb-3 rounded-lg border px-3 py-2 text-sm font-semibold ${tone === "success" ? "border-teal-200 bg-teal-50 text-teal-900" : "border-red-200 bg-red-50 text-red-900"}`}>
-      {children}
-    </div>
   );
 }
 
