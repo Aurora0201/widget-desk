@@ -26,7 +26,7 @@ coverage.cobertura.xml
 # NuGet
 *.nupkg
 *.snupkg
-packages/
+/packages/
 
 # Frontend dependencies
 node_modules/

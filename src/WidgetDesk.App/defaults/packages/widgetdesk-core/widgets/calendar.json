@@ -1,0 +1,17 @@
+﻿{
+  "widgetType": "core.calendar",
+  "packageId": "widgetdesk-core",
+  "categoryId": "time-date",
+  "displayName": "Calendar",
+  "description": "Desktop month calendar widget.",
+  "renderer": "native",
+  "implementationRef": "builtin:WidgetDesk.CalendarRenderer",
+  "defaultSizePresetId": "medium",
+  "defaultThemeId": "macos-glass",
+  "sizePresets": [
+    { "id": "medium", "displayName": "Medium", "width": 360, "height": 340, "description": "Default calendar layout." }
+  ],
+  "requiredDataKeys": ["calendar.month"],
+  "permissions": ["data.calendar.read"],
+  "settingsSchema": {}
+}

@@ -1,0 +1,18 @@
+﻿{
+  "widgetType": "core.clock",
+  "packageId": "widgetdesk-core",
+  "categoryId": "time-date",
+  "displayName": "Clock",
+  "description": "Desktop time and date widget.",
+  "renderer": "native",
+  "implementationRef": "builtin:WidgetDesk.ClockRenderer",
+  "defaultSizePresetId": "medium",
+  "defaultThemeId": "macos-glass",
+  "sizePresets": [
+    { "id": "small", "displayName": "Small", "width": 240, "height": 112, "description": "Compact time display." },
+    { "id": "medium", "displayName": "Medium", "width": 320, "height": 150, "description": "Default clock layout." }
+  ],
+  "requiredDataKeys": ["time.now"],
+  "permissions": ["data.time.read"],
+  "settingsSchema": {}
+}

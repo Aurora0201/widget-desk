@@ -1,0 +1,17 @@
+﻿{
+  "widgetType": "core.launcher",
+  "packageId": "widgetdesk-core",
+  "categoryId": "quick-actions",
+  "displayName": "Launcher",
+  "description": "Quick launcher for local desktop actions.",
+  "renderer": "native",
+  "implementationRef": "builtin:WidgetDesk.LauncherRenderer",
+  "defaultSizePresetId": "medium",
+  "defaultThemeId": "macos-glass",
+  "sizePresets": [
+    { "id": "medium", "displayName": "Medium", "width": 320, "height": 120, "description": "Default launcher layout." }
+  ],
+  "requiredDataKeys": ["launcher.apps"],
+  "permissions": ["data.launcher.apps.read", "action.launcher.open"],
+  "settingsSchema": {}
+}

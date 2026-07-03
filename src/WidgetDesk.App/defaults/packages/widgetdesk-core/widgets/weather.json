@@ -1,0 +1,17 @@
+﻿{
+  "widgetType": "core.weather",
+  "packageId": "widgetdesk-core",
+  "categoryId": "information-services",
+  "displayName": "Weather",
+  "description": "Local weather summary widget.",
+  "renderer": "webview2",
+  "implementationRef": "web/weather-card/index.html",
+  "defaultSizePresetId": "medium",
+  "defaultThemeId": "macos-glass",
+  "sizePresets": [
+    { "id": "medium", "displayName": "Medium", "width": 360, "height": 220, "description": "Default weather card layout." }
+  ],
+  "requiredDataKeys": ["weather.current"],
+  "permissions": ["data.weather.read"],
+  "settingsSchema": {}
+}

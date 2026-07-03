@@ -182,11 +182,6 @@ public sealed class AppHost : IDisposable
         return _configStore?.GetLayoutItems() ?? [];
     }
 
-    public bool GetLayoutLocked()
-    {
-        return _configStore?.GetLayoutLocked() ?? false;
-    }
-
     public IReadOnlyDictionary<string, WidgetDefinition> GetWidgetDefinitions()
     {
         return _pluginHost?.WidgetRegistry ?? new Dictionary<string, WidgetDefinition>(StringComparer.OrdinalIgnoreCase);
@@ -206,6 +201,16 @@ public sealed class AppHost : IDisposable
             .Cast<string>()
             .OrderBy(id => id, StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    public PackageCatalog LoadPackageCatalog()
+    {
+        return _configStore?.LoadPackageCatalog() ?? PackageCatalog.Load("");
+    }
+
+    public string GetPackageDefaultTheme(string packageId)
+    {
+        return _configStore?.GetPackageDefaultTheme(packageId) ?? CurrentThemeId;
     }
 
     public JsonObject GetWidgetSettings(string instanceId)
@@ -295,17 +300,6 @@ public sealed class AppHost : IDisposable
 
         _configStore.SetAllWidgetsLocked(locked);
         await _runtime.ReloadLayoutAsync();
-    }
-
-    public async Task SetLayoutLockedAsync(bool locked)
-    {
-        if (_configStore is null)
-        {
-            return;
-        }
-
-        _configStore.SetLayoutLocked(locked);
-        await Task.CompletedTask;
     }
 
     public async Task ResetDesktopPositionsAsync()

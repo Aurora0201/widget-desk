@@ -81,7 +81,7 @@ function previewState() {
     instanceId: "clock-main",
     widgetType: "core.clock",
     name: "Clock",
-    packageId: "widgetdesk.core",
+    packageId: "widgetdesk-core",
     packageName: "System Widgets",
     groupName: "Time And Date",
     stateLabel: "Visible",
@@ -123,7 +123,7 @@ function previewState() {
     },
     packageTree: [
       {
-        packageId: "widgetdesk.core",
+        packageId: "widgetdesk-core",
         packageName: "System Widgets",
         description: "Built-in WidgetDesk skin package.",
         categories: [
@@ -147,7 +147,7 @@ function previewState() {
     ],
     themePackages: [
       {
-        packageId: "widgetdesk.core",
+        packageId: "widgetdesk-core",
         packageName: "System Widgets",
         description: "Built-in WidgetDesk skin package for core desktop widgets.",
         widgetCount: 5,

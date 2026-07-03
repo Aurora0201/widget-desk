@@ -176,6 +176,7 @@ public sealed class WidgetSettingsDocument
 public sealed class AppSettings
 {
     public string Theme { get; set; } = "macos-glass";
+    public Dictionary<string, string> PackageDefaultThemes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public bool EnableHotReload { get; set; } = true;
     public bool ShowTrayIcon { get; set; } = true;
     public int SaveDebounceMs { get; set; } = 500;

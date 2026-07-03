@@ -55,7 +55,7 @@ public sealed record ManagerPackageTheme(
 
 public static class ManagerPresentation
 {
-    public const string BuiltInPackageId = "widgetdesk.core";
+    public const string BuiltInPackageId = "widgetdesk-core";
     public const string BuiltInPackageName = "System Widgets";
 
     public static IReadOnlyList<ManagerWidgetCard> BuildWidgetLibrary(IReadOnlyDictionary<string, WidgetDefinition> definitions)

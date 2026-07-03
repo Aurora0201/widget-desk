@@ -162,7 +162,8 @@ public sealed class PackageCatalog
             }
 
             // Validate package.defaultThemeId
-            if (!string.IsNullOrWhiteSpace(package.DefaultThemeId) && !themes.ContainsKey(package.DefaultThemeId))
+            if (!string.IsNullOrWhiteSpace(package.DefaultThemeId) &&
+                !package.ThemeIds.Contains(package.DefaultThemeId, StringComparer.OrdinalIgnoreCase))
             {
                 errors.Add($"Package '{package.Id}' defaultThemeId '{package.DefaultThemeId}' not found in package themes.");
             }
@@ -172,7 +173,7 @@ public sealed class PackageCatalog
             {
                 if (!string.IsNullOrWhiteSpace(def.DefaultThemeId) &&
                     string.Equals(def.PackageId, package.Id, StringComparison.OrdinalIgnoreCase) &&
-                    !themes.ContainsKey(def.DefaultThemeId))
+                    !package.ThemeIds.Contains(def.DefaultThemeId, StringComparer.OrdinalIgnoreCase))
                 {
                     errors.Add($"Widget '{def.WidgetType}' defaultThemeId '{def.DefaultThemeId}' not found in package '{package.Id}' themes.");
                 }

@@ -373,18 +373,21 @@ public sealed class ManagerBridge
     private object BuildState()
     {
         var definitions = _host.GetWidgetDefinitions();
+        var catalog = _host.LoadPackageCatalog();
         var layoutItems = _host.GetLayoutItems();
-        var desktopWidgets = ManagerPresentation.BuildDesktopWidgets(layoutItems, definitions);
-        var widgetLibrary = ManagerPresentation.BuildWidgetLibrary(definitions);
-        var themePackages = ManagerPresentation.BuildThemePackages(_host.GetInstalledThemeIds(), _host.CurrentThemeId, definitions);
+        var themePackages = BuildThemePackages(catalog);
+        var widgetLibrary = BuildWidgetLibrary(definitions, catalog, themePackages);
+        var desktopWidgets = BuildDesktopWidgets(layoutItems, definitions, catalog);
         var webCount = desktopWidgets.Count(row => row.Source.Renderer.Equals("webview2", StringComparison.OrdinalIgnoreCase));
         var packageTree = widgetLibrary
-            .GroupBy(card => new { card.PackageName })
+            .GroupBy(card => new { PackageId = GetPackageId(card.WidgetType, definitions, catalog), card.PackageName })
             .Select(package => new
             {
-                packageId = ManagerPresentation.BuiltInPackageId,
+                packageId = package.Key.PackageId,
                 packageName = package.Key.PackageName,
-                description = "Built-in WidgetDesk skin package for core desktop widgets.",
+                description = catalog.Packages.TryGetValue(package.Key.PackageId, out var manifest)
+                    ? manifest.DisplayName
+                    : "Widget package.",
                 categories = package
                     .GroupBy(card => card.GroupName)
                     .OrderBy(group => group.Key)
@@ -401,7 +404,7 @@ public sealed class ManagerBridge
                             card.SizePresets,
                             card.DefaultThemeId,
                             availableThemes = themePackages
-                                .FirstOrDefault(packageTheme => packageTheme.PackageId == ManagerPresentation.BuiltInPackageId)
+                                .FirstOrDefault(packageTheme => packageTheme.PackageId == package.Key.PackageId)
                                 ?.Themes ?? Array.Empty<ManagerPackageTheme>(),
                             card.InteractionLabel,
                             card.Permissions
@@ -474,7 +477,7 @@ public sealed class ManagerBridge
                 selectedThemeId = ResolveThemeId(row.Source),
                 selectedThemeName = ManagerPresentation.GetThemeName(ResolveThemeId(row.Source)),
                 availableThemes = themePackages
-                    .FirstOrDefault(packageTheme => packageTheme.PackageId == ManagerPresentation.BuiltInPackageId)
+                    .FirstOrDefault(packageTheme => packageTheme.PackageId == GetPackageId(row.WidgetType, definitions, catalog))
                     ?.Themes ?? Array.Empty<ManagerPackageTheme>(),
                 settings = _host.GetWidgetSettings(row.InstanceId)
             }),
@@ -483,7 +486,7 @@ public sealed class ManagerBridge
                 row.InstanceId,
                 row.WidgetType,
                 row.Name,
-                packageId = ManagerPresentation.BuiltInPackageId,
+                packageId = GetPackageId(row.WidgetType, definitions, catalog),
                 row.PackageName,
                 row.GroupName,
                 row.StateLabel,
@@ -508,7 +511,7 @@ public sealed class ManagerBridge
                 selectedThemeId = ResolveThemeId(row.Source),
                 selectedThemeName = ManagerPresentation.GetThemeName(ResolveThemeId(row.Source)),
                 availableThemes = themePackages
-                    .FirstOrDefault(packageTheme => packageTheme.PackageId == ManagerPresentation.BuiltInPackageId)
+                    .FirstOrDefault(packageTheme => packageTheme.PackageId == GetPackageId(row.WidgetType, definitions, catalog))
                     ?.Themes ?? Array.Empty<ManagerPackageTheme>(),
                 runtimeHealth = row.Source.Enabled ? "Running" : "Disabled",
                 settings = _host.GetWidgetSettings(row.InstanceId)
@@ -527,7 +530,7 @@ public sealed class ManagerBridge
                 card.SizePresets,
                 card.DefaultThemeId,
                 availableThemes = themePackages
-                    .FirstOrDefault(packageTheme => packageTheme.PackageId == ManagerPresentation.BuiltInPackageId)
+                    .FirstOrDefault(packageTheme => packageTheme.PackageId == GetPackageId(card.WidgetType, definitions, catalog))
                     ?.Themes ?? Array.Empty<ManagerPackageTheme>(),
                 card.InteractionLabel,
                 card.Permissions
@@ -548,6 +551,180 @@ public sealed class ManagerBridge
                 })
             }
         };
+    }
+
+    private IReadOnlyList<ManagerWidgetCard> BuildWidgetLibrary(
+        IReadOnlyDictionary<string, WidgetDefinition> definitions,
+        PackageCatalog catalog,
+        IReadOnlyList<ManagerThemePackage> themePackages)
+    {
+        return definitions.Values
+            .OrderBy(definition => GetPackageName(definition.PackageId, catalog))
+            .ThenBy(definition => GetCategoryName(definition, catalog))
+            .ThenBy(definition => definition.Name)
+            .Select(definition =>
+            {
+                var packageThemes = themePackages
+                    .FirstOrDefault(package => package.PackageId.Equals(definition.PackageId, StringComparison.OrdinalIgnoreCase))
+                    ?.Themes ?? Array.Empty<ManagerPackageTheme>();
+                return new ManagerWidgetCard(
+                    definition.Id,
+                    definition.Name,
+                    GetPackageName(definition.PackageId, catalog),
+                    GetCategoryName(definition, catalog),
+                    definition.Description,
+                    definition.DefaultRenderer,
+                    definition.ImplementationRef,
+                    FormatSize(definition.DefaultSize.Width, definition.DefaultSize.Height),
+                    definition.DefaultSizePresetId,
+                    BuildSizePresets(definition),
+                    ResolveWidgetDefaultTheme(definition, catalog),
+                    packageThemes,
+                    ManagerPresentation.FormatInteraction(definition.DefaultInteractionMode),
+                    definition.Permissions);
+            })
+            .ToList();
+    }
+
+    private IReadOnlyList<ManagerDesktopWidgetRow> BuildDesktopWidgets(
+        IEnumerable<LayoutWidgetItem> items,
+        IReadOnlyDictionary<string, WidgetDefinition> definitions,
+        PackageCatalog catalog)
+    {
+        return items
+            .Select(item =>
+            {
+                definitions.TryGetValue(item.WidgetType, out var definition);
+                var packageId = definition?.PackageId ?? catalog.GetPackageForWidget(item.WidgetType)?.Id ?? ManagerPresentation.BuiltInPackageId;
+                var name = definition?.Name ?? ToTitle(item.WidgetType.Replace("core.", ""));
+                var groupName = definition is null ? "Unknown" : GetCategoryName(definition, catalog);
+                return new ManagerDesktopWidgetRow(
+                    item.InstanceId,
+                    item.WidgetType,
+                    name,
+                    GetPackageName(packageId, catalog),
+                    groupName,
+                    item.Enabled ? "Visible" : "Hidden",
+                    ManagerPresentation.FormatInteraction(item.InteractionMode),
+                    item.Locked ? "Locked" : "Unlocked",
+                    FormatSize(item.Bounds.Width, item.Bounds.Height),
+                    $"Top Left + {item.Bounds.X:0}, {item.Bounds.Y:0}",
+                    item);
+            })
+            .OrderBy(row => row.PackageName)
+            .ThenBy(row => row.GroupName)
+            .ThenBy(row => row.Name)
+            .ThenBy(row => row.InstanceId)
+            .ToList();
+    }
+
+    private IReadOnlyList<ManagerThemePackage> BuildThemePackages(PackageCatalog catalog)
+    {
+        return catalog.Packages.Values
+            .OrderBy(package => package.DisplayName)
+            .Select(package =>
+            {
+                var packageDefault = _host.GetPackageDefaultTheme(package.Id);
+                var themes = catalog.GetThemesForPackage(package.Id)
+                    .Select(theme => new ManagerPackageTheme(
+                        theme.Id,
+                        string.IsNullOrWhiteSpace(theme.DisplayName) ? ManagerPresentation.GetThemeName(theme.Id) : theme.DisplayName,
+                        string.IsNullOrWhiteSpace(theme.Description) ? "Package theme" : theme.Description,
+                        string.IsNullOrWhiteSpace(theme.Accent) ? ManagerPresentation.GetThemeAccent(theme.Id) : theme.Accent,
+                        theme.Id.Equals(_host.CurrentThemeId, StringComparison.OrdinalIgnoreCase),
+                        theme.Id.Equals(packageDefault, StringComparison.OrdinalIgnoreCase)))
+                    .ToList();
+
+                return new ManagerThemePackage(
+                    package.Id,
+                    GetPackageName(package.Id, catalog),
+                    string.IsNullOrWhiteSpace(package.Author) ? "Widget package." : $"By {package.Author} · {package.Version}",
+                    themes,
+                    package.WidgetDefinitionIds.Count);
+            })
+            .ToList();
+    }
+
+    private static string GetPackageId(
+        string widgetType,
+        IReadOnlyDictionary<string, WidgetDefinition> definitions,
+        PackageCatalog catalog)
+    {
+        if (definitions.TryGetValue(widgetType, out var definition) && !string.IsNullOrWhiteSpace(definition.PackageId))
+        {
+            return definition.PackageId;
+        }
+
+        return catalog.GetPackageForWidget(widgetType)?.Id ?? ManagerPresentation.BuiltInPackageId;
+    }
+
+    private static string GetPackageName(string packageId, PackageCatalog catalog)
+    {
+        return catalog.Packages.TryGetValue(packageId, out var package) && !string.IsNullOrWhiteSpace(package.DisplayName)
+            ? package.DisplayName
+            : packageId;
+    }
+
+    private static string GetCategoryName(WidgetDefinition definition, PackageCatalog catalog)
+    {
+        if (catalog.Packages.TryGetValue(definition.PackageId, out var package))
+        {
+            var category = package.Categories.FirstOrDefault(candidate =>
+                candidate.Id.Equals(definition.CategoryId, StringComparison.OrdinalIgnoreCase));
+            if (category is not null && !string.IsNullOrWhiteSpace(category.DisplayName))
+            {
+                return category.DisplayName;
+            }
+        }
+
+        return string.IsNullOrWhiteSpace(definition.CategoryId)
+            ? ManagerPresentation.GetGroupName(definition)
+            : ToTitle(definition.CategoryId.Replace('-', ' '));
+    }
+
+    private static string ResolveWidgetDefaultTheme(WidgetDefinition definition, PackageCatalog catalog)
+    {
+        if (!string.IsNullOrWhiteSpace(definition.DefaultThemeId))
+        {
+            return definition.DefaultThemeId;
+        }
+
+        return catalog.GetDefaultThemeForWidget(definition.Id);
+    }
+
+    private static IReadOnlyList<ManagerSizePreset> BuildSizePresets(WidgetDefinition definition)
+    {
+        if (definition.SizePresets.Count > 0)
+        {
+            return definition.SizePresets
+                .Select(preset => new ManagerSizePreset(preset.Id, preset.DisplayName, preset.Width, preset.Height, preset.Description))
+                .ToList();
+        }
+
+        return ManagerPresentation.BuildSizePresets(definition.DefaultSize);
+    }
+
+    private static string ToTitle(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return "Widget";
+        }
+
+        return char.ToUpperInvariant(value[0]) + value[1..];
+    }
+
+    private static string FormatSize(double width, double height)
+    {
+        var area = width * height;
+        var label = area switch
+        {
+            < 50000 => "Small",
+            < 100000 => "Medium",
+            _ => "Large"
+        };
+
+        return $"{label} ({width:0}x{height:0})";
     }
 
     private async Task UpdateDesktopWidgetAsync(JsonObject? parameters)
@@ -691,9 +868,12 @@ public sealed class ManagerBridge
 
     private static IReadOnlyList<ManagerSizePreset> GetSizePresets(LayoutWidgetItem item, IReadOnlyDictionary<string, WidgetDefinition> definitions)
     {
-        return definitions.TryGetValue(item.WidgetType, out var definition)
-            ? ManagerPresentation.BuildSizePresets(definition.DefaultSize)
-            : ManagerPresentation.BuildSizePresets(new System.Windows.Size(item.Bounds.Width, item.Bounds.Height));
+        if (!definitions.TryGetValue(item.WidgetType, out var definition))
+        {
+            return ManagerPresentation.BuildSizePresets(new System.Windows.Size(item.Bounds.Width, item.Bounds.Height));
+        }
+
+        return BuildSizePresets(definition);
     }
 
     private static string SelectSizePresetId(LayoutWidgetItem item, IReadOnlyDictionary<string, WidgetDefinition> definitions)

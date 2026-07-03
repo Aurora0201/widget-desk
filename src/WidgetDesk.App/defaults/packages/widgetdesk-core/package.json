@@ -1,0 +1,25 @@
+{
+  "id": "widgetdesk-core",
+  "displayName": "System Widgets",
+  "author": "WidgetDesk",
+  "version": "0.1.0",
+  "protected": true,
+  "defaultThemeId": "macos-glass",
+  "categories": [
+    { "id": "time-date", "displayName": "Time And Date", "sortOrder": 10 },
+    { "id": "system-status", "displayName": "System Status", "sortOrder": 20 },
+    { "id": "information-services", "displayName": "Information Services", "sortOrder": 30 },
+    { "id": "quick-actions", "displayName": "Quick Actions", "sortOrder": 40 }
+  ],
+  "widgetDefinitionIds": [
+    "core.clock",
+    "core.calendar",
+    "core.performance",
+    "core.weather",
+    "core.launcher"
+  ],
+  "themeIds": [
+    "macos-glass",
+    "minimal-solid"
+  ]
+}

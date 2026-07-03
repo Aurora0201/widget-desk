@@ -142,6 +142,21 @@ public sealed class ConfigStore : IDisposable
 
     public string ResolveWebWidgetEntry(string widgetType)
     {
+        var catalog = LoadPackageCatalog();
+        if (catalog.WidgetDefinitions.TryGetValue(widgetType, out var definition) &&
+            definition.Renderer.Equals("webview2", StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrWhiteSpace(definition.ImplementationRef))
+        {
+            var packageEntry = Path.Combine(
+                PackagesDirectory,
+                definition.PackageId,
+                definition.ImplementationRef.Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(packageEntry))
+            {
+                return packageEntry;
+            }
+        }
+
         var manifestPath = Directory
             .EnumerateFiles(WebWidgetsDirectory, "widget.json", SearchOption.AllDirectories)
             .FirstOrDefault(path =>
@@ -179,9 +194,25 @@ public sealed class ConfigStore : IDisposable
 
         try
         {
-            var tokens = JsonSerializer.Deserialize(File.ReadAllText(path), WidgetDeskJsonContext.Default.DictionaryStringString)
-                ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            return new ResolvedTheme { Id = Path.GetFileNameWithoutExtension(path), Tokens = tokens };
+            if (File.Exists(path))
+            {
+                var tokens = JsonSerializer.Deserialize(File.ReadAllText(path), WidgetDeskJsonContext.Default.DictionaryStringString)
+                    ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                return new ResolvedTheme { Id = Path.GetFileNameWithoutExtension(path), Tokens = tokens };
+            }
+
+            var catalog = LoadPackageCatalog();
+            if (catalog.Themes.TryGetValue(themeId, out var manifest))
+            {
+                return new ResolvedTheme { Id = manifest.Id, Tokens = new Dictionary<string, string>(manifest.Tokens, StringComparer.OrdinalIgnoreCase) };
+            }
+
+            if (catalog.Themes.TryGetValue("macos-glass", out var fallbackManifest))
+            {
+                return new ResolvedTheme { Id = fallbackManifest.Id, Tokens = new Dictionary<string, string>(fallbackManifest.Tokens, StringComparer.OrdinalIgnoreCase) };
+            }
+
+            return ThemeEngine.DefaultTheme();
         }
         catch
         {
@@ -216,10 +247,24 @@ public sealed class ConfigStore : IDisposable
 
     public string GetPackageDefaultTheme(string packageId)
     {
-        // The package's default theme is the current global theme setting.
-        // Catalog defaultThemeId is only for initial seeding; runtime changes
-        // are stored in AppSettings.Theme (written by SwitchTheme).
-        _ = packageId;
+        var catalog = LoadPackageCatalog();
+        if (AppSettings.PackageDefaultThemes.TryGetValue(packageId, out var configured) &&
+            IsThemeInPackage(catalog, packageId, configured))
+        {
+            return configured;
+        }
+
+        if (catalog.Packages.TryGetValue(packageId, out var package))
+        {
+            if (!string.IsNullOrWhiteSpace(package.DefaultThemeId) &&
+                IsThemeInPackage(catalog, packageId, package.DefaultThemeId))
+            {
+                return package.DefaultThemeId;
+            }
+
+            return package.ThemeIds.FirstOrDefault(id => IsThemeInPackage(catalog, packageId, id)) ?? AppSettings.Theme;
+        }
+
         return AppSettings.Theme;
     }
 
@@ -231,13 +276,14 @@ public sealed class ConfigStore : IDisposable
             throw new NotSupportedException($"Unknown package '{packageId}'.");
         }
 
-        if (catalog.Themes.Count > 0 && !string.IsNullOrWhiteSpace(themeId) &&
-            !catalog.Themes.ContainsKey(themeId))
+        if (catalog.Themes.Count > 0 && !IsThemeInPackage(catalog, packageId, themeId))
         {
             throw new NotSupportedException($"Theme '{themeId}' not found in package '{packageId}'.");
         }
 
-        SwitchTheme(themeId);
+        AppSettings.PackageDefaultThemes[packageId] = themeId;
+        SaveAppSettings();
+        ThemeChanged?.Invoke();
     }
 
     public void SetWidgetLocked(string instanceId, bool locked)
@@ -255,13 +301,6 @@ public sealed class ConfigStore : IDisposable
         {
             item.Locked = locked;
         }
-        SaveLayoutImmediately();
-        LayoutChanged?.Invoke([]);
-    }
-
-    public void SetLayoutLocked(bool locked)
-    {
-        _layout.LayoutLocked = locked;
         SaveLayoutImmediately();
         LayoutChanged?.Invoke([]);
     }
@@ -475,11 +514,18 @@ public sealed class ConfigStore : IDisposable
             return settings;
         }
 
+        var section = "";
         foreach (var line in File.ReadLines(AppTomlPath))
         {
             var trimmed = line.Trim();
-            if (trimmed.Length == 0 || trimmed.StartsWith('#') || trimmed.StartsWith('['))
+            if (trimmed.Length == 0 || trimmed.StartsWith('#'))
             {
+                continue;
+            }
+
+            if (trimmed.StartsWith('[') && trimmed.EndsWith(']'))
+            {
+                section = trimmed.Trim('[', ']').Trim();
                 continue;
             }
 
@@ -491,7 +537,11 @@ public sealed class ConfigStore : IDisposable
 
             var key = parts[0].Trim();
             var value = parts[1].Trim().Trim('"');
-            if (key.Equals("current", StringComparison.OrdinalIgnoreCase))
+            if (section.Equals("package_defaults", StringComparison.OrdinalIgnoreCase))
+            {
+                settings.PackageDefaultThemes[key.Trim('"')] = value;
+            }
+            else if (key.Equals("current", StringComparison.OrdinalIgnoreCase))
             {
                 settings.Theme = value;
             }
@@ -514,6 +564,40 @@ public sealed class ConfigStore : IDisposable
         }
 
         return settings;
+    }
+
+    private void SaveAppSettings()
+    {
+        var lines = new List<string>
+        {
+            "[theme]",
+            $"current = \"{AppSettings.Theme}\"",
+            "",
+            "[runtime]",
+            $"enable_hot_reload = {AppSettings.EnableHotReload.ToString().ToLowerInvariant()}",
+            $"show_tray_icon = {AppSettings.ShowTrayIcon.ToString().ToLowerInvariant()}",
+            $"save_debounce_ms = {AppSettings.SaveDebounceMs}",
+            $"max_web_widgets = {AppSettings.MaxWebWidgets}"
+        };
+
+        if (AppSettings.PackageDefaultThemes.Count > 0)
+        {
+            lines.Add("");
+            lines.Add("[package_defaults]");
+            foreach (var entry in AppSettings.PackageDefaultThemes.OrderBy(entry => entry.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                lines.Add($"\"{entry.Key}\" = \"{entry.Value}\"");
+            }
+        }
+
+        AtomicWrite(AppTomlPath, string.Join(Environment.NewLine, lines));
+    }
+
+    private static bool IsThemeInPackage(PackageCatalog catalog, string packageId, string themeId)
+    {
+        return !string.IsNullOrWhiteSpace(themeId) &&
+            catalog.Themes.TryGetValue(themeId, out var theme) &&
+            theme.PackageId.Equals(packageId, StringComparison.OrdinalIgnoreCase);
     }
 
     private static WebWidgetManifest? LoadWebWidgetManifest(string path)
@@ -728,11 +812,6 @@ public sealed class ConfigStore : IDisposable
         return _layout.Widgets.ToList();
     }
 
-    public bool GetLayoutLocked()
-    {
-        return _layout.LayoutLocked;
-    }
-
     public void SetWidgetEnabled(string instanceId, bool enabled)
     {
         var item = _layout.Widgets.FirstOrDefault(w => w.InstanceId == instanceId);
@@ -776,7 +855,11 @@ public sealed class ConfigStore : IDisposable
 
         if (string.IsNullOrWhiteSpace(themeId))
         {
-            themeId = manifest?.DefaultThemeId;
+            themeId = manifest is null ? "" : GetPackageDefaultTheme(manifest.PackageId);
+        }
+        if (string.IsNullOrWhiteSpace(themeId))
+        {
+            themeId = manifest?.DefaultThemeId ?? "";
         }
         if (string.IsNullOrWhiteSpace(themeId))
         {
@@ -902,6 +985,11 @@ public sealed class ConfigStore : IDisposable
         if (!string.IsNullOrWhiteSpace(item.ThemeId))
         {
             return item.ThemeId;
+        }
+
+        if (definition is not null)
+        {
+            return GetPackageDefaultTheme(definition.PackageId);
         }
 
         return AppSettings.Theme;

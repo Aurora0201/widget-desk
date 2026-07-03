@@ -1,0 +1,17 @@
+﻿{
+  "widgetType": "core.performance",
+  "packageId": "widgetdesk-core",
+  "categoryId": "system-status",
+  "displayName": "Performance",
+  "description": "CPU, memory, and system performance widget.",
+  "renderer": "native",
+  "implementationRef": "builtin:WidgetDesk.PerformanceRenderer",
+  "defaultSizePresetId": "medium",
+  "defaultThemeId": "macos-glass",
+  "sizePresets": [
+    { "id": "medium", "displayName": "Medium", "width": 280, "height": 180, "description": "Default performance monitor layout." }
+  ],
+  "requiredDataKeys": ["system.performance"],
+  "permissions": ["data.system.cpu.read", "data.system.memory.read"],
+  "settingsSchema": {}
+}
