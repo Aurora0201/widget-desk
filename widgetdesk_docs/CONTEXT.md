@@ -40,9 +40,9 @@ _Avoid_: widget instance, plugin registry
 The product-facing registry of installed Widget Packages and their widgets, groups, themes, assets, data providers, and actions.
 _Avoid_: widget registry, theme registry
 
-**Theme Scope**:
-The declared application range of a theme: global, package-level, or widget-level.
-_Avoid_: source package
+**Package Theme**:
+A theme distributed by and applied within a Widget Package. Themes do not exist as global cross-package skins.
+_Avoid_: global theme, cross-package theme
 
 **Widget Group**:
 A user-facing category inside a Widget Package, such as Time And Date, System Status, Information Services, or Quick Actions.

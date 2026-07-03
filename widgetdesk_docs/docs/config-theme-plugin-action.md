@@ -81,9 +81,8 @@ Token groups:
 Theme override order:
 
 ```text
-global theme
-  -> package-scoped theme
-  -> widget type override
+package theme
+  -> widget type variant
   -> widget instance override
 ```
 
@@ -94,28 +93,25 @@ MVP themes:
 
 Do not build a full theme editor in MVP.
 
-### Theme Source And Scope
+### Package Themes
 
-Themes are distributed by packages, but they are not always limited to their source package.
+Themes are distributed by packages and apply within their owning package. There is no separate global theme layer for unrelated packages.
 
 ```text
 ThemeManifest
   id
   displayName
-  originPackageId
-  scope: global | package | widget
-  targetPackageIds[]
-  targetWidgetTypes[]
+  packageId
   tokens
+  widgetVariants[]
 ```
 
 Rules:
 
-- Every theme has one source package.
-- Global themes can apply across packages when they use shared ThemeEngine tokens.
-- Package-scoped themes are intended for one or more packages.
-- Widget-scoped themes are intended for one or more widget types.
-- The Manager should show both source package and scope so users understand what a theme changes.
+- Every theme has exactly one owning package.
+- A package theme changes widgets from that package.
+- Widget-specific appearances are represented as variants inside the package theme.
+- The Manager should group themes by owning package so users understand what a theme changes.
 
 ## PluginHost
 
@@ -142,7 +138,7 @@ Plugin types:
 
 A plugin registers capabilities. It does not create windows.
 
-`PackageCatalog` is the product-facing registry for installed packages. It should connect widgets, themes, data providers, actions, and assets back to their package of origin. `WidgetRegistry` and `ThemeRegistry` remain runtime registries; they should not be the Manager's only source of organization.
+`PackageCatalog` is the product-facing registry for installed packages. It should connect widgets, package themes, data providers, actions, and assets back to their owning package. `WidgetRegistry` and `ThemeRegistry` remain runtime registries; they should not be the Manager's only source of organization.
 
 ## Web Widget Packages
 

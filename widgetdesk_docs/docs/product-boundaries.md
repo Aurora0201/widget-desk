@@ -74,5 +74,5 @@ The first milestone proves a stable multi-window runtime. Plugin SDKs, marketpla
 **Productize the Manager before adding ecosystem scope**:
 The Manager should first become a clear control center for built-in packages, the Widget Library, Desktop Widgets, themes, settings, and developer diagnostics. Package import, marketplace behavior, and public plugin management come later.
 
-**Package source is separate from theme scope**:
-Every theme should have a source package, but a theme can be global, package-scoped, or widget-scoped. Do not assume a theme can only apply to the package that provides it.
+**Themes belong to packages**:
+Every theme is owned by one Widget Package and applies to widgets from that package. The Manager may show themes from all installed packages in one place, but it should not model or present themes as global cross-package skins.

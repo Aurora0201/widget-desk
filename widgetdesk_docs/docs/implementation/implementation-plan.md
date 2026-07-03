@@ -237,7 +237,7 @@ Acceptance:
 - [x] current diagnostic capability remains available under Developer or Advanced sections
 - [x] the implementation does not add marketplace, package import, or full theme editor behavior
 
-## Stage 11: Package Catalog And Theme Scope
+## Stage 11: Package Catalog And Package Themes
 
 Goal: make Widget Packages a real model instead of a hardcoded Manager display label.
 
@@ -245,17 +245,17 @@ Build:
 
 - PackageCatalog model and built-in `WidgetDesk Core` package metadata
 - package-owned widget groups for Clock, Calendar, Performance, Weather, and Launcher
-- theme metadata with source package and scope
+- package-owned theme metadata
 - Manager Widget Library grouped by package and group from PackageCatalog
-- Manager Themes page that shows source package and scope
+- Manager Themes page grouped by package
 
 Acceptance:
 
 - Manager no longer hardcodes `System Widgets` as the package source
 - each built-in widget resolves to a source package and group
-- each built-in theme resolves to a source package and scope
-- global themes remain available across packages
-- package-scoped and widget-scoped themes are representable even if only built-in global themes exist initially
+- each built-in theme belongs to `WidgetDesk Core`
+- Manager does not present themes as global cross-package skins
+- package themes can provide widget variants for widgets in the same package
 - package import, marketplace behavior, and full theme editing remain out of scope
 
 ## Later

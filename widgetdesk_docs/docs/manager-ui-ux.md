@@ -239,33 +239,32 @@ Built-in packages can be protected from removal. Imported packages can later sup
 
 ## Themes And Packages
 
-Themes have a source package, but their application scope is separate from their source.
+Themes are package-owned assets. There should not be a separate global theme concept that skins unrelated packages.
 
 ```text
-Theme
-  -> originPackageId
-  -> scope: global | package | widget
-  -> targetPackageIds
-  -> targetWidgetTypes
-  -> tokens
+Package
+  -> Themes
+      -> tokens
+      -> package widget style rules
+      -> optional widget variants
 ```
 
 This means:
 
-- a theme belongs to the package that provides it
-- a theme can be global if it uses common ThemeEngine tokens
-- a theme can be package-scoped when it is designed for a specific package suite
-- a theme can be widget-scoped when it only applies to a specific widget type
+- a theme belongs to exactly one package
+- a package theme affects widgets from that package
+- widget-specific appearances are variants inside the package theme, not independent global themes
+- ThemeEngine may still resolve shared token names, but the product model stays package-owned
 
-The Themes page should not flatten all themes into one undifferentiated list. It should show where a theme comes from and what it is intended to affect.
+The Themes page should not flatten all themes into one undifferentiated list. It should group themes by owning package so users understand which widgets will change.
 
 Examples:
 
-- `macos-glass`: provided by `WidgetDesk Core`, scope `global`
-- `minimal-solid`: provided by `WidgetDesk Core`, scope `global`
-- `glass-weather-compact`: provided by a weather package, scope `widget`, target `core.weather`
+- `WidgetDesk Core / macos-glass`
+- `WidgetDesk Core / minimal-solid`
+- `Weather Pack / glass-weather-compact`
 
-Package-specific themes can be shown inside both the Widget Packages page and the Themes page. The same theme should not be duplicated as separate concepts; it is one theme with source and scope metadata.
+Package themes can be shown inside both the Widget Packages page and the Themes page. The same theme should not be duplicated as separate concepts; it is one package-owned theme exposed through two navigation paths.
 
 ## Widget Configuration Panel
 
@@ -288,8 +287,8 @@ Content
   Widget-specific settings
 
 Appearance
-  Use global theme
-  Per-widget theme override
+  Use package theme
+  Widget variant
 
 Advanced
   widgetType
@@ -407,7 +406,7 @@ The next Manager slice should be a vertical tracer bullet:
 PackageCatalog
   -> WidgetDesk Core package metadata
   -> Widget Library grouped by package and group
-  -> Themes grouped by source package and scope
+  -> Themes grouped by package
   -> Desktop Widgets showing source package
 ```
 
