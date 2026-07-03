@@ -24,44 +24,22 @@ public sealed class ManagerWindow : Window
         MinWidth = 900;
         MinHeight = 620;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Background = System.Windows.Media.Brushes.Transparent;
+        Background = System.Windows.Media.Brushes.White;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.CanResize;
-
-        var shellBrush = new System.Windows.Media.SolidColorBrush(
-            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#E5E7EB"));
-        shellBrush.Freeze();
-
-        var shell = new System.Windows.Controls.Border
-        {
-            Background = System.Windows.Media.Brushes.White,
-            BorderBrush = shellBrush,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12),
-            Child = _webView
-        };
-        Content = shell;
+        Content = _webView;
 
         WindowChrome.SetWindowChrome(this, new WindowChrome
         {
             CaptionHeight = 0,
             ResizeBorderThickness = new Thickness(6),
             GlassFrameThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = new CornerRadius(0),
             UseAeroCaptionButtons = false
         });
 
-        StateChanged += (_, _) =>
-        {
-            var isMaximized = WindowState == WindowState.Maximized;
-            shell.CornerRadius = isMaximized ? new CornerRadius(0) : new CornerRadius(12);
-            shell.BorderThickness = isMaximized ? new Thickness(0) : new Thickness(1);
-            var chrome = WindowChrome.GetWindowChrome(this);
-            if (chrome is not null)
-            {
-                chrome.CornerRadius = isMaximized ? new CornerRadius(0) : new CornerRadius(12);
-            }
-        };
+        SourceInitialized += (_, _) => ApplyNativeWindowFrame();
+        StateChanged += (_, _) => ApplyNativeWindowFrame();
 
         Loaded += async (_, _) => await InitializeAsync();
         Closed += (_, _) => _webView.Dispose();
@@ -84,6 +62,25 @@ public sealed class ManagerWindow : Window
 
     public void ToggleMaximizeWindow() =>
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void ApplyNativeWindowFrame()
+    {
+        var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var cornerPreference = WindowState == WindowState.Maximized
+            ? NativeMethods.DwmWindowCornerPreference.Default
+            : NativeMethods.DwmWindowCornerPreference.Round;
+        NativeMethods.SetDwmWindowAttribute(handle, NativeMethods.DwmWindowAttribute.WindowCornerPreference, (int)cornerPreference);
+
+        var borderColor = WindowState == WindowState.Maximized
+            ? NativeMethods.DwmColorDefault
+            : NativeMethods.LightShellBorderColor;
+        NativeMethods.SetDwmWindowAttribute(handle, NativeMethods.DwmWindowAttribute.BorderColor, borderColor);
+    }
 
     private async Task InitializeAsync()
     {
@@ -633,10 +630,32 @@ internal static class NativeMethods
 {
     public const int WM_NCLBUTTONDOWN = 0xA1;
     public const int HTCAPTION = 0x2;
+    public const int DwmColorDefault = unchecked((int)0xFFFFFFFF);
+    public const int LightShellBorderColor = 0x00EBE7E5;
+
+    public enum DwmWindowAttribute
+    {
+        WindowCornerPreference = 33,
+        BorderColor = 34
+    }
+
+    public enum DwmWindowCornerPreference
+    {
+        Default = 0,
+        Round = 2
+    }
 
     [DllImport("user32.dll")]
     public static extern bool ReleaseCapture();
 
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
     public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int attributeValue, int attributeSize);
+
+    public static void SetDwmWindowAttribute(IntPtr hwnd, DwmWindowAttribute attribute, int value)
+    {
+        _ = DwmSetWindowAttribute(hwnd, (int)attribute, ref value, sizeof(int));
+    }
 }
