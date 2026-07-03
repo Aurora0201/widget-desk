@@ -1,6 +1,8 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Shell;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
@@ -14,7 +16,7 @@ public sealed class ManagerWindow : Window
 
     public ManagerWindow(AppHost host)
     {
-        _bridge = new ManagerBridge(host);
+        _bridge = new ManagerBridge(host, this);
 
         Title = "WidgetDesk Manager";
         Width = 1120;
@@ -23,11 +25,40 @@ public sealed class ManagerWindow : Window
         MinHeight = 620;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = System.Windows.Media.Brushes.White;
+        WindowStyle = WindowStyle.None;
+        ResizeMode = ResizeMode.CanResize;
         Content = _webView;
+
+        WindowChrome.SetWindowChrome(this, new WindowChrome
+        {
+            CaptionHeight = 0,
+            ResizeBorderThickness = new Thickness(6),
+            GlassFrameThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(0),
+            UseAeroCaptionButtons = false
+        });
 
         Loaded += async (_, _) => await InitializeAsync();
         Closed += (_, _) => _webView.Dispose();
     }
+
+    public void DragWindow()
+    {
+        var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero)
+        {
+            try { DragMove(); } catch { /* fallback when handle not ready */ }
+            return;
+        }
+
+        NativeMethods.ReleaseCapture();
+        NativeMethods.SendMessage(handle, NativeMethods.WM_NCLBUTTONDOWN, (IntPtr)NativeMethods.HTCAPTION, IntPtr.Zero);
+    }
+
+    public void MinimizeWindow() => WindowState = WindowState.Minimized;
+
+    public void ToggleMaximizeWindow() =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
     private async Task InitializeAsync()
     {
@@ -133,10 +164,12 @@ public sealed record ManagerBridgeError(string Code, string Message);
 public sealed class ManagerBridge
 {
     private readonly AppHost _host;
+    private readonly ManagerWindow? _window;
 
-    public ManagerBridge(AppHost host)
+    public ManagerBridge(AppHost host, ManagerWindow? window = null)
     {
         _host = host;
+        _window = window;
     }
 
     public async Task<object?> HandleAsync(string method, JsonObject? parameters)
@@ -151,6 +184,18 @@ public sealed class ManagerBridge
             case "manager.reloadLayout":
                 await _host.ReloadLayoutAsync();
                 return BuildState();
+            case "manager.dragWindow":
+                _window?.DragWindow();
+                return null;
+            case "manager.minimizeWindow":
+                _window?.MinimizeWindow();
+                return null;
+            case "manager.toggleMaximizeWindow":
+                _window?.ToggleMaximizeWindow();
+                return null;
+            case "manager.closeWindow":
+                _window?.Close();
+                return null;
             case "manager.openConfigFolder":
                 _host.OpenConfigFolder();
                 return new { opened = true };
@@ -557,4 +602,16 @@ public sealed class ManagerBridge
     {
         return value.Trim().ToLowerInvariant().Replace(" ", "-");
     }
+}
+
+internal static class NativeMethods
+{
+    public const int WM_NCLBUTTONDOWN = 0xA1;
+    public const int HTCAPTION = 0x2;
+
+    [DllImport("user32.dll")]
+    public static extern bool ReleaseCapture();
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 }

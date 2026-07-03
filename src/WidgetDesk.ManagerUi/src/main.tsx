@@ -12,6 +12,7 @@ import {
   Layers3,
   LayoutGrid,
   Lock,
+  Minus,
   Monitor,
   Paintbrush,
   Plus,
@@ -19,9 +20,11 @@ import {
   RotateCcw,
   Settings,
   Sparkles,
+  Square,
   Trash2,
   Unlock,
-  Wrench
+  Wrench,
+  X
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -106,9 +109,10 @@ function App() {
   }
 
   return (
-    <main className="min-h-screen bg-desk-bg text-desk-ink">
-      <div className="mx-auto grid min-h-screen max-w-[1440px] grid-cols-[236px_minmax(0,1fr)]">
-        <aside className="border-r border-desk-line bg-desk-panel px-4 py-5">
+    <main className="flex h-screen flex-col overflow-hidden bg-desk-bg text-desk-ink">
+      <DragBar />
+      <div className="grid w-full max-w-[1440px] flex-1 grid-cols-[236px_minmax(0,1fr)] overflow-hidden">
+        <aside className="overflow-y-auto border-r border-desk-line bg-desk-panel px-4 py-5">
           <div className="mb-6 flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-desk-accent text-white">
               <Sparkles size={20} />
@@ -137,8 +141,8 @@ function App() {
           </nav>
         </aside>
 
-        <section className="min-w-0 px-7 py-6">
-          <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <section className="flex min-w-0 flex-col overflow-hidden">
+          <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-desk-line px-7 py-4">
             <div>
               <h2 className="text-2xl font-bold tracking-normal">{page}</h2>
               <p className="mt-1 text-sm leading-6 text-desk-muted">Package-first widget management with instance and layout controls kept separate.</p>
@@ -149,18 +153,60 @@ function App() {
             </div>
           </header>
 
-          {status && <Banner tone="success">{status}</Banner>}
-          {error && <Banner tone="error">{error}</Banner>}
+          <div className="flex-1 overflow-y-auto px-7 py-5">
+            {status && <Banner tone="success">{status}</Banner>}
+            {error && <Banner tone="error">{error}</Banner>}
 
-          {page === "Overview" && <Overview state={state} run={run} />}
-          {page === "Running Widgets" && <RunningWidgets widgets={runningWidgets as RunningWidget[]} selected={selectedInstance as RunningWidget | null} setSelectedId={setSelectedInstanceId} run={run} />}
-          {page === "Desktop Layout" && <DesktopLayout state={state} run={run} />}
-          {page === "Widget Library" && <WidgetLibrary state={state} selected={selectedDefinition} setSelectedWidgetType={setSelectedWidgetType} run={run} />}
-          {page === "Themes" && <Themes state={state} run={run} />}
-          {page === "Developer" && <Developer state={state} />}
+            {page === "Overview" && <Overview state={state} run={run} />}
+            {page === "Running Widgets" && <RunningWidgets widgets={runningWidgets as RunningWidget[]} selected={selectedInstance as RunningWidget | null} setSelectedId={setSelectedInstanceId} run={run} />}
+            {page === "Desktop Layout" && <DesktopLayout state={state} run={run} />}
+            {page === "Widget Library" && <WidgetLibrary state={state} selected={selectedDefinition} setSelectedWidgetType={setSelectedWidgetType} run={run} />}
+            {page === "Themes" && <Themes state={state} run={run} />}
+            {page === "Developer" && <Developer state={state} />}
+          </div>
         </section>
       </div>
     </main>
+  );
+}
+
+function DragBar() {
+  return (
+    <div className="flex h-11 shrink-0 items-center justify-between border-b border-desk-line bg-desk-panel select-none">
+      <div
+        className="flex h-full flex-1 cursor-default items-center gap-2 px-4"
+        onMouseDown={(event) => {
+          if (event.button !== 0) return;
+          event.preventDefault();
+          void invokeManager("manager.dragWindow");
+        }}
+        onDoubleClick={() => void invokeManager("manager.toggleMaximizeWindow")}
+      >
+        <Sparkles size={16} className="text-desk-accent" />
+        <span className="text-sm font-bold">WidgetDesk Manager</span>
+      </div>
+      <div className="flex h-full items-center">
+        <WindowBtn label="minimize" icon={Minus} onClick={() => void invokeManager("manager.minimizeWindow")} />
+        <WindowBtn label="maximize" icon={Square} onClick={() => void invokeManager("manager.toggleMaximizeWindow")} />
+        <WindowBtn label="close" icon={X} danger onClick={() => void invokeManager("manager.closeWindow")} />
+      </div>
+    </div>
+  );
+}
+
+function WindowBtn({ label, icon: Icon, danger, onClick }: { label: string; icon: IconType; danger?: boolean; onClick: () => void }) {
+  return (
+    <button
+      aria-label={label}
+      className={`inline-flex h-full w-11 items-center justify-center border-l border-desk-line transition ${
+        danger ? "hover:bg-red-600 hover:text-white" : "hover:bg-slate-200 text-desk-muted"
+      }`}
+      onClick={onClick}
+      onMouseDown={(event) => event.stopPropagation()}
+      type="button"
+    >
+      <Icon size={14} />
+    </button>
   );
 }
 
