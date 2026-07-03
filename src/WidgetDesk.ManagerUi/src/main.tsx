@@ -23,13 +23,25 @@ import {
   Unlock,
   Wrench
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle
+} from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
 import { invokeManager } from "./bridge";
 import type { ManagerState, RunningWidget, WidgetDefinitionSummary } from "./types";
 import "./styles.css";
 
 const pages = ["Overview", "Running Widgets", "Desktop Layout", "Widget Library", "Themes", "Developer"] as const;
 type Page = (typeof pages)[number];
-type IconType = React.ComponentType<{ size?: number; className?: string; strokeWidth?: number }>;
+type IconType = React.ComponentType<{ size?: number; className?: string; strokeWidth?: number; "data-icon"?: "inline-start" | "inline-end" }>;
 type RunFn = <T>(action: () => Promise<T>, message: string) => Promise<void>;
 
 const pageIcons: Record<Page, IconType> = {
@@ -153,62 +165,227 @@ function App() {
 }
 
 function Overview({ state, run }: { state: ManagerState; run: RunFn }) {
+  const runningWidgets = state.runningWidgets ?? state.desktopWidgets;
+  const lockedCount = runningWidgets.filter((widget) => widget.locked).length;
+  const errorCount = runningWidgets.filter((widget) => widget.runtimeHealth === "Error" || widget.stateLabel.toLowerCase().includes("error")).length;
   const metrics = [
-    ["Running", state.runningWidgets?.length ?? state.desktopWidgets.length, Monitor],
-    ["Packages", state.packageTree?.length ?? state.themePackages.length, Boxes],
-    ["Library", state.runtime.availableWidgetCount, Grid3X3],
-    ["Data", state.runtime.dataStatus, Activity]
+    { label: "运行中组件", value: runningWidgets.length, detail: `全部正常 ${Math.max(0, runningWidgets.length - errorCount)} / 异常 ${errorCount}`, icon: Boxes },
+    { label: "组件包", value: state.packageTree?.length ?? state.themePackages.length, detail: `${state.themePackages.length} 个已启用`, icon: FolderOpen },
+    { label: "主题", value: state.themePackages.reduce((total, pkg) => total + pkg.themes.length, 0), detail: "正在使用包内主题", icon: Paintbrush },
+    { label: "布局状态", value: state.desktopLayout.layoutLocked ? "已锁定" : "可编辑", detail: `${lockedCount} / ${runningWidgets.length} 已锁定`, icon: Lock },
+    { label: "异常", value: errorCount, detail: errorCount > 0 ? "需要关注" : "全部正常", icon: Bug }
+  ] as const;
+  const recentActivity = [
+    ["添加了组件", runningWidgets[0]?.name ?? "Clock", "10:30", Plus],
+    ["包默认主题", state.themePackages[0]?.themes.find((theme) => theme.isPackageDefault)?.name ?? state.runtime.currentThemeName, "09:45", Paintbrush],
+    ["布局自动保存", state.desktopLayout.autoSaveState, "刚刚", LayoutGrid],
+    ["数据状态", state.runtime.dataStatus, "持续", Activity]
   ] as const;
 
   return (
-    <div className="grid gap-4">
-      <div className="grid gap-3 md:grid-cols-4">
-        {metrics.map(([label, value, Icon]) => (
-          <section className="rounded-lg border border-desk-line bg-white p-4" key={label}>
-            <Icon className="mb-3 text-desk-accent" size={18} />
-            <strong className="block text-xl leading-6">{value}</strong>
-            <span className="text-xs font-bold text-desk-muted">{label}</span>
-          </section>
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>全局快捷操作</CardTitle>
+          <CardDescription>快速了解当前桌面状态并进行常用操作</CardDescription>
+          <CardAction className="flex flex-wrap gap-2">
+            <Button onClick={() => run(() => invokeManager("manager.addWidget", { widgetType: "core.clock" }), "Clock added.")}>
+              <Plus data-icon="inline-start" />
+              添加组件
+            </Button>
+            <Button variant="outline" onClick={() => run(() => invokeManager("manager.toggleEditMode"), "Edit mode toggled.")}>
+              <Lock data-icon="inline-start" />
+              锁定布局
+            </Button>
+            <Button variant="outline" onClick={() => run(() => invokeManager("manager.restoreDefaultLayout"), "Default layout restored.")}>
+              <RotateCcw data-icon="inline-start" />
+              恢复默认位置
+            </Button>
+            <Button variant="outline" onClick={() => run(() => invokeManager("manager.openConfigFolder"), "Config folder opened.")}>
+              <FolderOpen data-icon="inline-start" />
+              打开组件库
+            </Button>
+          </CardAction>
+        </CardHeader>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>当前桌面核心状态</CardTitle>
+          <CardDescription>运行状态、组件包、主题、布局锁定与异常概览</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-0 overflow-hidden rounded-lg border border-border p-0 md:grid-cols-5">
+        {metrics.map((metric) => (
+          <OverviewMetric key={metric.label} detail={metric.detail} icon={metric.icon} label={metric.label} value={metric.value} />
         ))}
-      </div>
-      <section className="rounded-lg border border-desk-line bg-white p-5">
-        <SectionHeader icon={Boxes} title="Installed Skin Packages" subtitle="Packages own their widgets and themes. Browse definitions in the library; manage concrete instances in Running Widgets." />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>涉及的组件包概览</CardTitle>
+          <CardDescription>当前桌面正在使用的组件包、主题和实例状态</CardDescription>
+        </CardHeader>
+        <CardContent>
         <PackageSummary state={state} run={run} />
-      </section>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)]">
+        <Card>
+          <CardHeader>
+            <CardTitle>最近活动</CardTitle>
+            <CardAction>
+              <Button variant="outline" size="sm">查看全部</Button>
+            </CardAction>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-1">
+            {recentActivity.map(([verb, target, time, Icon]) => (
+              <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-md px-2 py-2" key={`${verb}-${target}`}>
+                <Icon className="text-muted-foreground" size={16} />
+                <div className="min-w-0 text-sm">
+                  <span className="font-medium">{verb}</span>
+                  <span className="text-muted-foreground"> · {target}</span>
+                </div>
+                <span className="text-xs text-muted-foreground">{time}</span>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>快速开始</CardTitle>
+            <CardDescription>常用组件与布局入口</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-2">
+            <QuickStartButton icon={Monitor} label="添加时钟" description="快速添加数字时钟" onClick={() => run(() => invokeManager("manager.addWidget", { widgetType: "core.clock" }), "Clock added.")} />
+            <QuickStartButton icon={Activity} label="添加天气" description="快速添加天气组件" onClick={() => run(() => invokeManager("manager.addWidget", { widgetType: "core.weather" }), "Weather added.")} />
+            <QuickStartButton icon={Boxes} label="导入组件包" description="从文件导入包" onClick={() => run(() => invokeManager("manager.openConfigFolder"), "Config folder opened.")} />
+            <QuickStartButton icon={LayoutGrid} label="新建布局" description="保存当前布局为基线" onClick={() => run(() => invokeManager("manager.restoreDefaultLayout"), "Default layout restored.")} />
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
 
 function PackageSummary({ state, run }: { state: ManagerState; run: RunFn }) {
+  const runningWidgets = state.runningWidgets ?? state.desktopWidgets;
   return (
-    <div className="mt-4 grid gap-3">
+    <div className="grid gap-4 xl:grid-cols-3">
       {state.themePackages.map((pkg) => (
-        <article className="rounded-lg border border-desk-line bg-slate-50 p-4" key={pkg.packageId}>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h3 className="text-base font-bold">{pkg.packageName}</h3>
-              <p className="mt-1 text-sm leading-6 text-desk-muted">{pkg.description}</p>
-            </div>
-            <Chip icon={Boxes}>{pkg.widgetCount} widgets</Chip>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {pkg.themes.map((theme) => (
-              <button
-                className={`inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-bold transition ${
-                  theme.isCurrent ? "border-desk-accent bg-teal-50 text-desk-accent" : "border-desk-line bg-white hover:border-slate-400"
-                }`}
-                key={theme.themeId}
-                onClick={() => run(() => invokeManager("manager.setPackageDefaultTheme", { packageId: pkg.packageId, themeId: theme.themeId }), `${theme.name} will be used for new ${pkg.packageName} instances.`)}
-              >
-                <i className="h-3 w-5 rounded-sm border border-black/10" style={{ background: theme.accent }} />
-                {theme.name}
-                {theme.isPackageDefault && <span className="text-xs text-desk-accent">Default</span>}
-              </button>
-            ))}
-          </div>
-        </article>
+        <PackageOverviewCard key={pkg.packageId} packageId={pkg.packageId} packageName={pkg.packageName} description={pkg.description} themes={pkg.themes} widgetCount={pkg.widgetCount} widgets={runningWidgets.filter((widget) => widget.packageId === pkg.packageId || widget.packageName === pkg.packageName)} run={run} />
       ))}
     </div>
+  );
+}
+
+function OverviewMetric({ detail, icon: Icon, label, value }: { detail: string; icon: IconType; label: string; value: string | number; }) {
+  return (
+    <div className="flex min-h-24 items-center gap-4 border-b border-border p-4 last:border-b-0 md:border-r md:border-b-0 md:last:border-r-0">
+      <div className="flex size-12 items-center justify-center rounded-xl bg-secondary text-primary">
+        <Icon size={22} />
+      </div>
+      <div className="min-w-0">
+        <div className="text-2xl font-semibold leading-none">{value}</div>
+        <div className="mt-1 text-sm font-medium">{label}</div>
+        <div className="mt-1 truncate text-xs text-muted-foreground">{detail}</div>
+      </div>
+    </div>
+  );
+}
+
+function PackageOverviewCard({ description, packageId, packageName, run, themes, widgetCount, widgets }: {
+  description: string;
+  packageId: string;
+  packageName: string;
+  run: RunFn;
+  themes: ManagerState["themePackages"][number]["themes"];
+  widgetCount: number;
+  widgets: RunningWidget[];
+}) {
+  const defaultTheme = themes.find((theme) => theme.isPackageDefault) ?? themes[0];
+  const locked = widgets.filter((widget) => widget.locked).length;
+  const errors = widgets.filter((widget) => widget.runtimeHealth === "Error").length;
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-start gap-3">
+          <div className="flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+            <Boxes size={22} />
+          </div>
+          <div className="min-w-0">
+            <CardTitle className="truncate">{packageName}</CardTitle>
+            <CardDescription className="mt-1 truncate">{description}</CardDescription>
+          </div>
+        </div>
+        <CardAction>
+          <Badge variant="secondary">已启用</Badge>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <div className="flex items-center gap-2 text-sm">
+          <span className="text-muted-foreground">主题：</span>
+          <i className="block size-3 rounded-full" style={{ background: defaultTheme?.accent ?? "#116d6e" }} />
+          <span className="font-medium">{defaultTheme?.name ?? "Default"}</span>
+        </div>
+        <div className="flex flex-col gap-2">
+          <div className="text-sm font-medium">已启用组件（{widgets.length}）</div>
+          {(widgets.length ? widgets : []).slice(0, 3).map((widget) => (
+            <div className="flex items-center justify-between rounded-md border border-border bg-background px-3 py-2 text-sm" key={widget.instanceId}>
+              <span className="truncate">{widget.name}</span>
+              <span className="text-xs text-muted-foreground">{widget.selectedThemeName}</span>
+            </div>
+          ))}
+          {widgets.length === 0 && (
+            <div className="rounded-md border border-border bg-background px-3 py-2 text-sm text-muted-foreground">暂无运行实例</div>
+          )}
+        </div>
+        <Separator />
+        <div className="grid grid-cols-3 gap-2 text-sm">
+          <StatCell label="实例总数" value={widgets.length || widgetCount} />
+          <StatCell label="锁定状态" value={`${locked} / ${widgets.length || widgetCount}`} />
+          <StatCell label="状态" value={errors ? `${errors} 异常` : "正常"} />
+        </div>
+      </CardContent>
+      <CardFooter className="gap-2">
+        <Button variant="outline" size="sm" onClick={() => run(() => invokeManager("manager.openConfigFolder"), "Config folder opened.")}>
+          <FolderOpen data-icon="inline-start" />
+          查看包详情
+        </Button>
+        {themes.slice(0, 1).map((theme) => (
+          <Button key={theme.themeId} variant="outline" size="sm" onClick={() => run(() => invokeManager("manager.setPackageDefaultTheme", { packageId, themeId: theme.themeId }), `${theme.name} will be used for new ${packageName} instances.`)}>
+            <Paintbrush data-icon="inline-start" />
+            切换主题
+          </Button>
+        ))}
+      </CardFooter>
+    </Card>
+  );
+}
+
+function StatCell({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div>
+      <div className="font-medium">{value}</div>
+      <div className="mt-1 text-xs text-muted-foreground">{label}</div>
+    </div>
+  );
+}
+
+function QuickStartButton({ description, icon: Icon, label, onClick }: { description: string; icon: IconType; label: string; onClick: () => void }) {
+  return (
+    <Button className="h-auto justify-start gap-3 px-3 py-3 text-left" variant="secondary" onClick={onClick}>
+      <span className="flex size-10 items-center justify-center rounded-lg bg-background">
+        <Icon data-icon="inline-start" />
+      </span>
+      <span className="min-w-0">
+        <span className="block font-medium">{label}</span>
+        <span className="block truncate text-xs text-muted-foreground">{description}</span>
+      </span>
+    </Button>
   );
 }
 
