@@ -215,7 +215,49 @@ public sealed class ConfigStore : IDisposable
 
     public void SetPackageDefaultTheme(string packageId, string themeId)
     {
+        if (!ManagerPresentation.BuiltInPackageId.Equals(packageId, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new NotSupportedException($"Unknown package '{packageId}'.");
+        }
+
         SwitchTheme(themeId);
+    }
+
+    public void SetLayoutLocked(bool locked)
+    {
+        _layout.LayoutLocked = locked;
+        SaveLayoutImmediately();
+        LayoutChanged?.Invoke([]);
+    }
+
+    public void ResetDesktopPositions()
+    {
+        var defaultLayout = CreateDefaultLayout();
+        foreach (var item in _layout.Widgets)
+        {
+            var defaultItem = defaultLayout.Widgets.FirstOrDefault(d =>
+                d.WidgetType.Equals(item.WidgetType, StringComparison.OrdinalIgnoreCase));
+            if (defaultItem is not null)
+            {
+                item.Bounds = new WidgetBounds
+                {
+                    X = defaultItem.Bounds.X,
+                    Y = defaultItem.Bounds.Y,
+                    Width = item.Bounds.Width,
+                    Height = item.Bounds.Height
+                };
+            }
+        }
+
+        SaveLayoutImmediately();
+        LayoutChanged?.Invoke([]);
+    }
+
+    public void RestoreDefaultLayout()
+    {
+        _layout = CreateDefaultLayout();
+        SaveLayoutImmediately();
+        LayoutChanged?.Invoke([]);
     }
 
     public void SetWidgetTheme(string instanceId, string themeId)
@@ -648,6 +690,11 @@ public sealed class ConfigStore : IDisposable
     public IReadOnlyList<LayoutWidgetItem> GetLayoutItems()
     {
         return _layout.Widgets.ToList();
+    }
+
+    public bool GetLayoutLocked()
+    {
+        return _layout.LayoutLocked;
     }
 
     public void SetWidgetEnabled(string instanceId, bool enabled)

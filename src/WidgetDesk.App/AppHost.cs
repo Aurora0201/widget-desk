@@ -182,6 +182,11 @@ public sealed class AppHost : IDisposable
         return _configStore?.GetLayoutItems() ?? [];
     }
 
+    public bool GetLayoutLocked()
+    {
+        return _configStore?.GetLayoutLocked() ?? false;
+    }
+
     public IReadOnlyDictionary<string, WidgetDefinition> GetWidgetDefinitions()
     {
         return _pluginHost?.WidgetRegistry ?? new Dictionary<string, WidgetDefinition>(StringComparer.OrdinalIgnoreCase);
@@ -268,6 +273,54 @@ public sealed class AppHost : IDisposable
 
         _configStore.UpdateWidgetSettings(instanceId, settings);
         await _runtime.UpdateSettingsAsync(instanceId, settings);
+    }
+
+    public async Task SetLayoutLockedAsync(bool locked)
+    {
+        if (_configStore is null)
+        {
+            return;
+        }
+
+        _configStore.SetLayoutLocked(locked);
+        await Task.CompletedTask;
+    }
+
+    public async Task ResetDesktopPositionsAsync()
+    {
+        if (_configStore is null || _runtime is null)
+        {
+            return;
+        }
+
+        _configStore.ResetDesktopPositions();
+        await _runtime.ReloadLayoutAsync();
+    }
+
+    public async Task RestoreDefaultLayoutAsync()
+    {
+        if (_configStore is null || _runtime is null)
+        {
+            return;
+        }
+
+        _configStore.RestoreDefaultLayout();
+        await _runtime.ReloadLayoutAsync();
+    }
+
+    public async Task SetPackageDefaultThemeAsync(string packageId, string themeId)
+    {
+        if (_configStore is null)
+        {
+            return;
+        }
+
+        _configStore.SetPackageDefaultTheme(packageId, themeId);
+        ThemeEngine.Reload();
+        if (_runtime is not null)
+        {
+            await _runtime.ApplyThemeAsync(ThemeEngine.Current);
+        }
     }
 
     public void Dispose()

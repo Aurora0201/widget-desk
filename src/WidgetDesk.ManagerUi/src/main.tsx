@@ -156,13 +156,13 @@ function App() {
               <p className="mt-1 text-sm leading-6 text-desk-muted">Package-first widget management with instance and layout controls kept separate.</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <ActionButton icon={RefreshCw} onClick={() => refresh("Manager refreshed.")}>Refresh</ActionButton>
-              <ActionButton icon={FolderOpen} onClick={() => run(() => invokeManager("manager.openConfigFolder"), "Config folder opened.")}>Config</ActionButton>
+              <ActionButton icon={RefreshCw} onClick={() => refresh("状态已刷新")}>Refresh</ActionButton>
+              <ActionButton icon={FolderOpen} onClick={() => run(() => invokeManager("manager.openConfigFolder"), "已打开配置目录")}>Config</ActionButton>
             </div>
           </header>
 
           <div className="manager-scroll flex-1 overflow-y-auto px-7 py-5">
-            {page === "Overview" && <Overview state={state} run={run} />}
+            {page === "Overview" && <Overview state={state} run={run} refresh={refresh} navigate={setPage} />}
             {page === "Running Widgets" && <RunningWidgets widgets={runningWidgets as RunningWidget[]} selected={selectedInstance as RunningWidget | null} setSelectedId={setSelectedInstanceId} run={run} />}
             {page === "Desktop Layout" && <DesktopLayout state={state} run={run} />}
             {page === "Widget Library" && <WidgetLibrary state={state} selected={selectedDefinition} setSelectedWidgetType={setSelectedWidgetType} run={run} />}
@@ -248,7 +248,7 @@ function WindowBtn({ label, icon: Icon, danger, onClick }: { label: string; icon
   );
 }
 
-function Overview({ state, run }: { state: ManagerState; run: RunFn }) {
+function Overview({ state, run, refresh, navigate }: { state: ManagerState; run: RunFn; refresh: (message: string) => Promise<void>; navigate: (page: Page) => void }) {
   const runningWidgets = state.runningWidgets ?? state.desktopWidgets;
   const lockedCount = runningWidgets.filter((widget) => widget.locked).length;
   const errorCount = runningWidgets.filter((widget) => widget.runtimeHealth === "Error" || widget.stateLabel.toLowerCase().includes("error")).length;
@@ -273,19 +273,27 @@ function Overview({ state, run }: { state: ManagerState; run: RunFn }) {
           <CardTitle>全局快捷操作</CardTitle>
           <CardDescription>快速了解当前桌面状态并进行常用操作</CardDescription>
           <CardAction className="flex flex-wrap gap-2">
-            <Button onClick={() => run(() => invokeManager("manager.addWidget", { widgetType: "core.clock" }), "Clock added.")}>
+            <Button onClick={() => { navigate("Widget Library"); toast.success("请在组件库中选择要添加的组件"); }}>
               <Plus data-icon="inline-start" />
               添加组件
             </Button>
-            <Button variant="outline" onClick={() => run(() => invokeManager("manager.toggleEditMode"), "Edit mode toggled.")}>
+            <Button variant="outline" onClick={async () => {
+              try {
+                const locked = state.desktopLayout.layoutLocked;
+                await invokeManager("manager.setLayoutLocked", { locked: !locked });
+                await refresh(locked ? "布局已解锁" : "布局已锁定");
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : String(err));
+              }
+            }}>
               <Lock data-icon="inline-start" />
-              锁定布局
+              {state.desktopLayout.layoutLocked ? "解锁布局" : "锁定布局"}
             </Button>
-            <Button variant="outline" onClick={() => run(() => invokeManager("manager.restoreDefaultLayout"), "Default layout restored.")}>
+            <Button variant="outline" onClick={() => run(() => invokeManager("manager.resetDesktopPositions"), "组件位置已恢复默认")}>
               <RotateCcw data-icon="inline-start" />
               恢复默认位置
             </Button>
-            <Button variant="outline" onClick={() => run(() => invokeManager("manager.openConfigFolder"), "Config folder opened.")}>
+            <Button variant="outline" onClick={() => { navigate("Widget Library"); toast.success("已打开组件库"); }}>
               <FolderOpen data-icon="inline-start" />
               打开组件库
             </Button>
@@ -313,7 +321,7 @@ function Overview({ state, run }: { state: ManagerState; run: RunFn }) {
           <CardDescription>当前桌面正在使用的组件包、主题和实例状态</CardDescription>
         </CardHeader>
         <CardContent>
-        <PackageSummary state={state} run={run} />
+        <PackageSummary state={state} run={run} navigate={navigate} />
         </CardContent>
       </Card>
 
@@ -321,9 +329,6 @@ function Overview({ state, run }: { state: ManagerState; run: RunFn }) {
         <Card>
           <CardHeader>
             <CardTitle>最近活动</CardTitle>
-            <CardAction>
-              <Button variant="outline" size="sm">查看全部</Button>
-            </CardAction>
           </CardHeader>
           <CardContent className="flex flex-col gap-1">
             {recentActivity.map(([verb, target, time, Icon]) => (
@@ -345,10 +350,10 @@ function Overview({ state, run }: { state: ManagerState; run: RunFn }) {
             <CardDescription>常用组件与布局入口</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2">
-            <QuickStartButton icon={Monitor} label="添加时钟" description="快速添加数字时钟" onClick={() => run(() => invokeManager("manager.addWidget", { widgetType: "core.clock" }), "Clock added.")} />
-            <QuickStartButton icon={Activity} label="添加天气" description="快速添加天气组件" onClick={() => run(() => invokeManager("manager.addWidget", { widgetType: "core.weather" }), "Weather added.")} />
-            <QuickStartButton icon={Boxes} label="导入组件包" description="从文件导入包" onClick={() => run(() => invokeManager("manager.openConfigFolder"), "Config folder opened.")} />
-            <QuickStartButton icon={LayoutGrid} label="新建布局" description="保存当前布局为基线" onClick={() => run(() => invokeManager("manager.restoreDefaultLayout"), "Default layout restored.")} />
+            <QuickStartButton icon={Monitor} label="添加时钟" description="快速添加数字时钟" onClick={() => run(() => invokeManager("manager.addWidget", { widgetType: "core.clock" }), "已添加时钟组件")} />
+            <QuickStartButton icon={Activity} label="添加天气" description="快速添加天气组件" onClick={() => run(() => invokeManager("manager.addWidget", { widgetType: "core.weather" }), "已添加天气组件")} />
+            <QuickStartButton icon={FolderOpen} label="打开组件包目录" description="查看或放置组件包文件" onClick={() => run(() => invokeManager("manager.openConfigFolder"), "已打开配置目录")} />
+            <QuickStartButton icon={RotateCcw} label="恢复默认位置" description="重置组件到初始位置" onClick={() => run(() => invokeManager("manager.resetDesktopPositions"), "组件位置已恢复默认")} />
           </CardContent>
         </Card>
       </div>
@@ -356,12 +361,12 @@ function Overview({ state, run }: { state: ManagerState; run: RunFn }) {
   );
 }
 
-function PackageSummary({ state, run }: { state: ManagerState; run: RunFn }) {
+function PackageSummary({ state, run, navigate }: { state: ManagerState; run: RunFn; navigate?: (page: Page) => void }) {
   const runningWidgets = state.runningWidgets ?? state.desktopWidgets;
   return (
     <div className="grid gap-4 xl:grid-cols-3">
       {state.themePackages.map((pkg) => (
-        <PackageOverviewCard key={pkg.packageId} packageId={pkg.packageId} packageName={pkg.packageName} description={pkg.description} themes={pkg.themes} widgetCount={pkg.widgetCount} widgets={runningWidgets.filter((widget) => widget.packageId === pkg.packageId || widget.packageName === pkg.packageName)} run={run} />
+        <PackageOverviewCard key={pkg.packageId} packageId={pkg.packageId} packageName={pkg.packageName} description={pkg.description} themes={pkg.themes} widgetCount={pkg.widgetCount} widgets={runningWidgets.filter((widget) => widget.packageId === pkg.packageId || widget.packageName === pkg.packageName)} run={run} navigate={navigate} />
       ))}
     </div>
   );
@@ -389,7 +394,7 @@ function OverviewMetric({ detail, icon: Icon, label, value, tone }: { detail: st
   );
 }
 
-function PackageOverviewCard({ description, packageId, packageName, run, themes, widgetCount, widgets }: {
+function PackageOverviewCard({ description, packageId, packageName, run, themes, widgetCount, widgets, navigate }: {
   description: string;
   packageId: string;
   packageName: string;
@@ -397,6 +402,7 @@ function PackageOverviewCard({ description, packageId, packageName, run, themes,
   themes: ManagerState["themePackages"][number]["themes"];
   widgetCount: number;
   widgets: RunningWidget[];
+  navigate?: (page: Page) => void;
 }) {
   const defaultTheme = themes.find((theme) => theme.isPackageDefault) ?? themes[0];
   const locked = widgets.filter((widget) => widget.locked).length;
@@ -444,16 +450,21 @@ function PackageOverviewCard({ description, packageId, packageName, run, themes,
         </div>
       </CardContent>
       <CardFooter className="gap-2">
-        <Button variant="outline" size="sm" onClick={() => run(() => invokeManager("manager.openConfigFolder"), "Config folder opened.")}>
+        <Button variant="outline" size="sm" onClick={() => { navigate?.("Widget Library"); toast.success("已打开组件库"); }}>
           <FolderOpen data-icon="inline-start" />
           查看包详情
         </Button>
-        {themes.slice(0, 1).map((theme) => (
-          <Button key={theme.themeId} variant="outline" size="sm" onClick={() => run(() => invokeManager("manager.setPackageDefaultTheme", { packageId, themeId: theme.themeId }), `${theme.name} will be used for new ${packageName} instances.`)}>
-            <Paintbrush data-icon="inline-start" />
-            切换主题
-          </Button>
-        ))}
+        {(() => {
+          const current = themes.find(t => t.isPackageDefault) ?? themes[0];
+          const next = themes.find(t => t.themeId !== current?.themeId);
+          if (!next) return null;
+          return (
+            <Button variant="outline" size="sm" onClick={() => run(() => invokeManager("manager.setPackageDefaultTheme", { packageId, themeId: next.themeId }), `已将 ${packageName} 默认主题切换为 ${next.name}`)}>
+              <Paintbrush data-icon="inline-start" />
+              切换主题
+            </Button>
+          );
+        })()}
       </CardFooter>
     </Card>
   );

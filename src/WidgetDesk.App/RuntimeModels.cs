@@ -62,6 +62,7 @@ public sealed class LayoutDocument
 {
     public int Version { get; set; } = 1;
     public string Name { get; set; } = "default";
+    public bool LayoutLocked { get; set; }
     public List<LayoutWidgetItem> Widgets { get; set; } = [];
 }
 

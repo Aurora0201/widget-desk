@@ -23,7 +23,7 @@ WidgetDesk.App
 
 **RuntimePaths** resolves the read-only bundled defaults directory and the user-writable data directory. The default user directory is `%AppData%/WidgetDesk`; tests and smoke commands can override it with `--user-data-dir`.
 
-**ConfigStore** owns configuration seeding, loading, validation, migration, watching, semantic diffs, hot reload events, debounced writes, backups, and atomic writes.
+**ConfigStore** owns configuration seeding, loading, validation, migration, watching, semantic diffs, hot reload events, debounced writes, backups, and atomic writes. It also provides layout management commands: `SetLayoutLocked` persists to `LayoutDocument.LayoutLocked`; `ResetDesktopPositions` repositions instances by matching `WidgetType` to default layout positions; and `RestoreDefaultLayout` replaces the full layout document with default widgets.
 
 **PluginHost** owns capability discovery and registration. It feeds specific registries instead of becoming one giant registry.
 

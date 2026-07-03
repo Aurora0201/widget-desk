@@ -15,8 +15,8 @@ public sealed class ManagerWindow : Window
     private const int ResizeHitTestInset = 8;
     private const double InitialWindowWidth = 1120;
     private const double InitialWindowHeight = 760;
-    private const double MinimumWindowWidth = 900;
-    private const double MinimumWindowHeight = 620;
+    private const double MinimumWindowWidth = 1120;
+    private const double MinimumWindowHeight = 720;
     private readonly ManagerBridge _bridge;
     private readonly WebView2 _webView = new();
 
@@ -325,7 +325,9 @@ public sealed class ManagerBridge
                     RequireString(parameters, "themeId"));
                 return BuildState();
             case "manager.setPackageDefaultTheme":
-                await _host.SwitchThemeAsync(RequireString(parameters, "themeId"));
+                await _host.SetPackageDefaultThemeAsync(
+                    RequireString(parameters, "packageId"),
+                    RequireString(parameters, "themeId"));
                 return BuildState();
             case "manager.setWidgetEnabled":
                 await _host.SetWidgetEnabledAsync(
@@ -345,12 +347,13 @@ public sealed class ManagerBridge
                 await UpdatePlacementAsync(parameters);
                 return BuildState();
             case "manager.setLayoutLocked":
+                await _host.SetLayoutLockedAsync(RequireBool(parameters, "locked"));
                 return BuildState();
             case "manager.resetDesktopPositions":
-                await _host.ReloadLayoutAsync();
+                await _host.ResetDesktopPositionsAsync();
                 return BuildState();
             case "manager.restoreDefaultLayout":
-                await _host.ReloadLayoutAsync();
+                await _host.RestoreDefaultLayoutAsync();
                 return BuildState();
             case "manager.updateWidgetSettings":
                 await _host.UpdateWidgetSettingsAsync(
@@ -418,7 +421,7 @@ public sealed class ManagerBridge
             desktopLayout = new
             {
                 editMode = _host.IsEditMode,
-                layoutLocked = !_host.IsEditMode,
+                layoutLocked = _host.GetLayoutLocked(),
                 autoSaveState = "Idle",
                 lastSavedAt = ""
             },

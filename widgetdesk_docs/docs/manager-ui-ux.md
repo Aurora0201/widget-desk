@@ -708,12 +708,14 @@ Replace direct WPF page handlers with explicit ManagerBridge commands:
 ```text
 manager.getState
 manager.switchPackageTheme
+manager.setPackageDefaultTheme
 manager.reloadLayout
 manager.openConfigFolder
 manager.addWidget
 manager.updateDesktopWidget
 manager.switchSizePreset
 manager.updatePlacement
+manager.setLayoutLocked
 manager.resetDesktopPositions
 manager.restoreDefaultLayout
 manager.removeDesktopWidget
