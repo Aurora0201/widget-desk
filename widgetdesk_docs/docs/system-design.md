@@ -39,6 +39,10 @@ WidgetDesk.App
 
 **ActionService** owns side effects. It executes controlled actions such as opening a launcher item, closing a widget, refreshing a widget, switching a theme, or opening a URL.
 
+**Manager UI Shell** is a WebView2-hosted React application inside a WPF ManagerWindow. React owns the Manager's product UI, page layout, filtering, package/theme browsing, and interaction surfaces. WPF remains the native window host.
+
+**ManagerBridge** is the controlled command/state channel between the React Manager UI and C# runtime modules. It exposes typed Manager operations and state snapshots instead of giving JavaScript direct access to runtime objects or local files.
+
 ## Dependency Direction
 
 ```text
@@ -88,6 +92,7 @@ WidgetDesk.sln
     WidgetDesk.Theming/
     WidgetDesk.Plugins/
     WidgetDesk.Actions/
+    WidgetDesk.ManagerUi/
     WidgetDesk.Widgets.Builtin/
     WidgetDesk.Manager/
   widgets/
@@ -109,5 +114,6 @@ The first deep-module targets are:
 - `RuntimePaths`: one path policy for packaged defaults and user-writable state.
 - `ThemeEngine`: one theme interface for WPF and Web outputs.
 - `WebBridge`: one controlled message interface between Web Widget JS and runtime capabilities.
+- `ManagerBridge`: one controlled message interface between React Manager UI and AppHost/runtime capabilities.
 
 Avoid shallow pass-through wrappers around every class. A seam becomes useful when there are real adapters or meaningful complexity behind it.

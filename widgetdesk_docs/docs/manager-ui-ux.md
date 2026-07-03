@@ -2,6 +2,8 @@
 
 The Manager is the product-facing control center for WidgetDesk. It should no longer read as a runtime debug panel, even though it must keep diagnostic capability available for development and support.
 
+The Manager should be rendered by a React UI hosted in WebView2. WPF remains the native shell for the Manager window and owns desktop/runtime integration; React owns the Manager's visual layout, page composition, and product interactions.
+
 ## Core Direction
 
 The Manager should organize the product around user concepts:
@@ -127,6 +129,44 @@ Advanced details can show instance id, widget type, renderer, raw bounds, and se
 | `ManagerWindow` | Manager |
 
 The runtime architecture does not need to be replaced for this shift. The Manager needs a product-facing model layered over the existing runtime model.
+
+## Rendering Architecture
+
+The Manager uses a hybrid desktop architecture:
+
+```text
+WPF ManagerWindow
+  -> WebView2
+      -> React Manager UI
+          -> ManagerBridge messages
+              -> AppHost / PackageCatalog / WidgetRuntime / ConfigStore / ThemeEngine
+          <- Manager state snapshots and command results
+```
+
+Rules:
+
+- React renders Manager pages: Overview, Widget Packages, Desktop Widgets, Widget Library, Themes, Settings, and Developer.
+- WPF owns the native window, tray integration, lifetime, and process-level concerns.
+- The React UI must not read or write local files directly.
+- The React UI must not manipulate WidgetRuntime, ConfigStore, or ThemeEngine directly.
+- All local capability calls go through ManagerBridge commands with typed request and response payloads.
+- ManagerBridge is separate from WebBridge. WebBridge is for Web Widgets; ManagerBridge is for the trusted first-party Manager UI.
+- This does not turn the whole application into an Electron-style browser shell. Widget windows and desktop behavior remain WPF/Win32-owned.
+
+Recommended frontend project shape:
+
+```text
+src/WidgetDesk.ManagerUi/
+  package.json
+  vite.config.ts
+  src/
+    App.tsx
+    bridge.ts
+    pages/
+    components/
+```
+
+The published React build should be loaded by ManagerWindow through WebView2 from bundled local assets.
 
 ## Recommended Navigation
 
@@ -396,7 +436,23 @@ The package catalog must become real before Manager UI polish goes further. Hard
 
 ### Phase 5: Manager Visual Alignment
 
-Apply ThemeEngine tokens to the Manager itself so it feels like part of WidgetDesk.
+Move Manager visual rendering to the React Manager UI hosted in WebView2. Apply ThemeEngine-derived CSS variables to the React app so it feels like part of WidgetDesk.
+
+### Phase 6: ManagerBridge
+
+Replace direct WPF page handlers with explicit ManagerBridge commands:
+
+```text
+manager.getState
+manager.switchPackageTheme
+manager.reloadLayout
+manager.openConfigFolder
+manager.addWidget
+manager.updateDesktopWidget
+manager.removeDesktopWidget
+```
+
+The bridge should return structured results and errors so React can render loading, success, and failure states without inspecting runtime internals.
 
 ## Next Implementation Target
 

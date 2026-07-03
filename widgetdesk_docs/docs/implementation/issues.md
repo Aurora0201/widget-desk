@@ -263,3 +263,32 @@ This issue should clarify the relationship between packages and themes: themes a
 ## Blocked by
 
 Issue 11.
+
+## 13. Move Manager UI Rendering To React WebView2
+
+## What to build
+
+Replace WPF-rendered Manager pages with a first-party React Manager UI hosted inside WebView2. WPF should continue to own the native Manager window and runtime integration; React should own visual page rendering and product interaction surfaces.
+
+This is a Manager-only architecture decision. It does not make WebView2 the application runtime and does not require all desktop widgets to be React widgets.
+
+## Acceptance criteria
+
+- [ ] Add `src/WidgetDesk.ManagerUi` with React, Vite, and TypeScript.
+- [ ] Build React static assets and load them from `ManagerWindow` through WebView2.
+- [ ] Add a `ManagerBridge` protocol for `manager.getState`, `manager.switchPackageTheme`, `manager.reloadLayout`, `manager.openConfigFolder`, `manager.addWidget`, `manager.updateDesktopWidget`, and `manager.removeDesktopWidget`.
+- [ ] React Overview shows installed skin packages first and lists package-owned themes under each package.
+- [ ] React UI receives state snapshots from C# and does not directly access local files or runtime objects.
+- [ ] Web Widget `WebBridge` remains separate from Manager `ManagerBridge`.
+- [ ] Existing smoke commands and tests still pass.
+
+## Suggested implementation notes
+
+- Keep the current WebView2 Overview as a tracer bullet until the React project is ready.
+- Do not rewrite WidgetRuntime, ConfigStore, ThemeEngine, or PluginHost for this issue.
+- Keep WPF Desktop Widget windows and window behavior unchanged.
+- Use structured bridge errors so React can render user-facing failures.
+
+## Blocked by
+
+Issue 12.

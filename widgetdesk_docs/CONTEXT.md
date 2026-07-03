@@ -32,6 +32,14 @@ _Avoid_: hardcoded widget, native widget
 The product-facing control center for browsing widgets, managing Desktop Widgets, switching themes, editing settings, and inspecting diagnostics.
 _Avoid_: runtime debug panel, admin console
 
+**Manager UI Shell**:
+The WebView2-hosted React interface used to render the Manager's product UI. WPF owns the native window shell; React owns Manager page layout and interaction surfaces.
+_Avoid_: WPF control page, Electron runtime
+
+**Manager Bridge**:
+The controlled message channel between the React Manager UI and C# runtime services such as AppHost, ConfigStore, WidgetRuntime, PackageCatalog, and ThemeEngine.
+_Avoid_: direct runtime access, unrestricted JavaScript API
+
 **Widget Package**:
 A distribution unit that can contain widget definitions, Web Widget assets, themes, data providers, actions, icons, previews, layouts, and documentation.
 _Avoid_: widget instance, plugin registry

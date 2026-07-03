@@ -258,6 +258,27 @@ Acceptance:
 - package themes can provide widget variants for widgets in the same package
 - package import, marketplace behavior, and full theme editing remain out of scope
 
+## Stage 12: React Manager UI
+
+Goal: move Manager page rendering from WPF controls to a React UI hosted in WebView2 while preserving the WPF native shell and C# runtime ownership.
+
+Build:
+
+- `src/WidgetDesk.ManagerUi` React + Vite + TypeScript project
+- local bundled React build loaded by `ManagerWindow` through WebView2
+- `ManagerBridge` message protocol for state snapshots and commands
+- React Overview page showing installed packages and package-owned themes
+- React pages for Widget Packages, Desktop Widgets, Widget Library, Themes, Settings, and Developer can migrate incrementally
+
+Acceptance:
+
+- ManagerWindow remains a WPF native window and does not become an Electron-style app shell
+- React UI renders Manager product pages instead of WPF control trees
+- React calls C# through ManagerBridge only
+- package/theme state comes from PackageCatalog and ThemeEngine-facing Manager presentation models
+- existing smoke commands and tests still pass
+- Web Widget WebBridge remains separate from ManagerBridge
+
 ## Later
 
 - Provider and Action extension points
