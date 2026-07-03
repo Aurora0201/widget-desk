@@ -24,6 +24,7 @@ The first version optimizes for:
 
 - stable daily use on one machine
 - a polished built-in widget set
+- a Manager that presents user concepts before runtime internals
 - local configuration and hot reload
 - a runtime shape that can grow later
 
@@ -40,6 +41,7 @@ It does not optimize for enterprise collaboration, cloud sync, accounts, marketp
 - ThemeEngine path that reaches WPF resources and Web CSS variables
 - ConfigStore path for `app.toml`, `layout.json`, and `widgets/*.json`
 - tray entry and application lifecycle
+- Manager flows for browsing widgets, managing Desktop Widgets, changing themes, and inspecting advanced diagnostics
 
 ## First Version Non-Goals
 
@@ -66,3 +68,6 @@ WPF and Win32 interop own window behavior. WebView2 is a renderer, not the appli
 
 **Close the runtime loop before expanding the ecosystem**:
 The first milestone proves a stable multi-window runtime. Plugin SDKs, marketplaces, and advanced sandboxing come later.
+
+**Productize the Manager before adding ecosystem scope**:
+The Manager should first become a clear control center for built-in packages, the Widget Library, Desktop Widgets, themes, settings, and developer diagnostics. Package import, marketplace behavior, and public plugin management come later.

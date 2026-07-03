@@ -16,6 +16,7 @@ WidgetDesk 的目标不是复刻 Rainmeter 的 INI/Skin 体系，也不是把一
 6. [DataHub 数据管理与传递链路](./06_DataHub数据管理与传递链路.md)
 7. [配置、主题、插件与动作系统](./07_配置主题插件与动作系统.md)
 8. [MVP 路线图与架构决策记录](./08_MVP路线图与架构决策记录.md)
+9. [Manager UI/UX 信息架构设计](./09_Manager_UI_UX信息架构.md)
 
 ## 推荐阅读顺序
 

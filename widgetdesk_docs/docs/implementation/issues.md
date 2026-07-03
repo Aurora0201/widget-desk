@@ -199,3 +199,35 @@ This issue should not add new widget features. It should harden the app boundary
 ## Blocked by
 
 Issue 9.
+
+## 11. Productize Manager Information Architecture
+
+## What to build
+
+Upgrade `ManagerWindow` from a runtime debug surface into a product-facing Manager organized around Widget Packages, Widget Library, Desktop Widgets, Themes, Settings, and Developer diagnostics.
+
+This issue should preserve current management and diagnostic capability, but move raw runtime fields out of the default user flow.
+
+## Acceptance criteria
+
+- [ ] Manager has a page or tab shell with at least Desktop Widgets, Widget Library, Themes, and Developer areas.
+- [ ] The default Manager view uses user-facing labels such as Clock, Weather, System Widgets, visible, locked, and click-through.
+- [ ] The default Manager view does not expose `widgetType`, `renderer`, `instanceId`, raw bounds, or settings JSON.
+- [ ] Desktop Widgets page can enable, disable, update layout, update settings, remove, and reload existing widget instances.
+- [ ] Widget Library page groups built-in widgets by package and group.
+- [ ] Users can add built-in widgets from the Widget Library without manually choosing renderer.
+- [ ] Developer area preserves raw diagnostics: instance id, widget type, renderer, bounds, settings JSON, runtime state, and validation report.
+- [ ] Theme controls continue to use ThemeEngine and do not become per-widget style hacks.
+- [ ] Existing smoke commands still pass.
+- [ ] Add or update tests for Manager-facing view models, labels, grouping, or command flow where practical.
+
+## Suggested implementation notes
+
+- Introduce a small Manager presentation model instead of binding raw `LayoutWidgetItem` directly everywhere.
+- Use `WidgetDefinition` metadata to derive display names, groups, default sizes, interaction labels, and add actions.
+- Keep JSON editing as an Advanced or Developer escape hatch.
+- Do not implement package import, marketplace behavior, public plugin management, or a full theme editor in this issue.
+
+## Blocked by
+
+Issue 10.

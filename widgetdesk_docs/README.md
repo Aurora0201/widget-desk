@@ -18,6 +18,7 @@ The runtime architecture slices and MVP runtime package have initial implementat
 - [CONTEXT.md](./CONTEXT.md) defines the project language. Use these terms in issues, code, and future docs.
 - [docs/product-boundaries.md](./docs/product-boundaries.md) records product scope, MVP boundaries, and explicit non-goals.
 - [docs/system-design.md](./docs/system-design.md) explains the runtime modules and their interfaces.
+- [docs/manager-ui-ux.md](./docs/manager-ui-ux.md) defines the Manager product information architecture.
 - [docs/implementation/implementation-plan.md](./docs/implementation/implementation-plan.md) is the staged build plan.
 - [docs/implementation/issues.md](./docs/implementation/issues.md) breaks the plan into tracer-bullet implementation slices.
 - [docs/adr/](./docs/adr/) records architecture decisions that would be surprising without context.
@@ -27,6 +28,7 @@ The runtime architecture slices and MVP runtime package have initial implementat
 - Building window behavior: read `CONTEXT.md`, `docs/windowing-and-interaction.md`, then ADR 0001, 0002, 0003, and 0012.
 - Building WPF or WebView2 widgets: read `docs/rendering-and-webbridge.md`, `docs/datahub.md`, then ADR 0004, 0005, 0007, and 0014.
 - Building config, theme, plugins, or actions: read `docs/config-theme-plugin-action.md`, then ADR 0008, 0009, 0010, 0011, and 0013.
+- Building Manager UI: read `docs/manager-ui-ux.md`, `CONTEXT.md`, and `docs/system-design.md`.
 - Planning implementation: read `docs/implementation/implementation-plan.md` and `docs/implementation/issues.md`.
 - MVP runtime package: read `docs/implementation/mvp-runtime-package.md`.
 

@@ -214,6 +214,27 @@ Acceptance:
 - the manager can safely add, remove, disable, edit layout, and edit settings
 - package smoke and manual checklist results are recorded before any new feature work
 
+## Stage 10: Manager Product Information Architecture
+
+Goal: upgrade Manager from a runtime debug panel into a product-facing control center while preserving developer diagnostics.
+
+Build:
+
+- Manager page or tab shell
+- Overview page with user-facing runtime status and common actions
+- Desktop Widgets page that presents `WidgetInstance` records as user-facing Desktop Widgets
+- Widget Library page grouped by Widget Package and Widget Group
+- Themes page backed by ThemeEngine
+- Developer page containing the current raw runtime grid, settings JSON, and diagnostics
+
+Acceptance:
+
+- the default Manager view does not expose `widgetType`, `renderer`, `instanceId`, or raw settings JSON
+- users can add built-in widgets from the Widget Library without choosing renderer manually
+- users can manage existing Desktop Widgets with user-facing names and actions
+- current diagnostic capability remains available under Developer or Advanced sections
+- the implementation does not add marketplace, package import, or full theme editor behavior
+
 ## Later
 
 - Provider and Action extension points

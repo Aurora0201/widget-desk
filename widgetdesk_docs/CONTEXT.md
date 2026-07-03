@@ -28,6 +28,26 @@ _Avoid_: widget config, card instance
 A widget shipped with WidgetDesk and registered through the same plugin model as future extensions.
 _Avoid_: hardcoded widget, native widget
 
+**Manager**:
+The product-facing control center for browsing widgets, managing Desktop Widgets, switching themes, editing settings, and inspecting diagnostics.
+_Avoid_: runtime debug panel, admin console
+
+**Widget Package**:
+A distribution unit that can contain widget definitions, Web Widget assets, themes, data providers, actions, icons, previews, layouts, and documentation.
+_Avoid_: widget instance, plugin registry
+
+**Widget Group**:
+A user-facing category inside a Widget Package, such as Time And Date, System Status, Information Services, or Quick Actions.
+_Avoid_: namespace, runtime type group
+
+**Widget Library**:
+The Manager area where users browse available Widgets and add them to the desktop.
+_Avoid_: widget type picker, renderer picker
+
+**Desktop Widget**:
+The user-facing name for a Widget Instance already placed on the desktop.
+_Avoid_: config row, layout item
+
 ## Windowing
 
 **Widget Window**:
