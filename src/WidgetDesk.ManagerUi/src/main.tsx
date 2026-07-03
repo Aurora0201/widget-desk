@@ -172,9 +172,9 @@ function App() {
 
 function DragBar() {
   return (
-    <div className="flex h-11 shrink-0 items-center justify-between border-b border-desk-line bg-desk-panel select-none">
+    <div className="flex h-11 shrink-0 items-center justify-between border-b border-desk-line bg-desk-panel pl-4 select-none">
       <div
-        className="flex h-full flex-1 cursor-default items-center gap-2 px-4"
+        className="flex h-full flex-1 cursor-default items-center gap-2"
         onMouseDown={(event) => {
           if (event.button !== 0) return;
           event.preventDefault();
@@ -185,7 +185,7 @@ function DragBar() {
         <Sparkles size={16} className="text-desk-accent" />
         <span className="text-sm font-bold">WidgetDesk Manager</span>
       </div>
-      <div className="flex h-full items-center">
+      <div className="flex h-full items-center gap-1 pr-2">
         <WindowBtn label="minimize" icon={Minus} onClick={() => void invokeManager("manager.minimizeWindow")} />
         <WindowBtn label="maximize" icon={Square} onClick={() => void invokeManager("manager.toggleMaximizeWindow")} />
         <WindowBtn label="close" icon={X} danger onClick={() => void invokeManager("manager.closeWindow")} />
@@ -198,14 +198,16 @@ function WindowBtn({ label, icon: Icon, danger, onClick }: { label: string; icon
   return (
     <button
       aria-label={label}
-      className={`inline-flex h-full w-11 items-center justify-center border-l border-desk-line transition ${
-        danger ? "hover:bg-red-600 hover:text-white" : "hover:bg-slate-200 text-desk-muted"
+      className={`inline-flex h-8 w-10 items-center justify-center rounded-md text-desk-muted transition-colors ${
+        danger
+          ? "hover:bg-red-500 hover:text-white"
+          : "hover:bg-black/[0.06] hover:text-desk-ink"
       }`}
       onClick={onClick}
       onMouseDown={(event) => event.stopPropagation()}
       type="button"
     >
-      <Icon size={14} />
+      <Icon size={15} strokeWidth={2.25} />
     </button>
   );
 }

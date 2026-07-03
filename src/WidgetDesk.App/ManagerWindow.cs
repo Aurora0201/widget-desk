@@ -24,19 +24,37 @@ public sealed class ManagerWindow : Window
         MinWidth = 900;
         MinHeight = 620;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Background = System.Windows.Media.Brushes.White;
+        Background = System.Windows.Media.Brushes.Transparent;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.CanResize;
-        Content = _webView;
+
+        var shell = new System.Windows.Controls.Border
+        {
+            Background = System.Windows.Media.Brushes.White,
+            CornerRadius = new CornerRadius(12),
+            Child = _webView
+        };
+        Content = shell;
 
         WindowChrome.SetWindowChrome(this, new WindowChrome
         {
             CaptionHeight = 0,
             ResizeBorderThickness = new Thickness(6),
             GlassFrameThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(0),
+            CornerRadius = new CornerRadius(12),
             UseAeroCaptionButtons = false
         });
+
+        StateChanged += (_, _) =>
+        {
+            var isMaximized = WindowState == WindowState.Maximized;
+            shell.CornerRadius = isMaximized ? new CornerRadius(0) : new CornerRadius(12);
+            var chrome = WindowChrome.GetWindowChrome(this);
+            if (chrome is not null)
+            {
+                chrome.CornerRadius = isMaximized ? new CornerRadius(0) : new CornerRadius(12);
+            }
+        };
 
         Loaded += async (_, _) => await InitializeAsync();
         Closed += (_, _) => _webView.Dispose();
