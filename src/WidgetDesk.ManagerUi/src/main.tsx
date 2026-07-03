@@ -256,7 +256,7 @@ function Overview({ state, run, refresh, navigate }: { state: ManagerState; run:
     { label: "运行中组件", value: runningWidgets.length, detail: `全部正常 ${Math.max(0, runningWidgets.length - errorCount)} / 异常 ${errorCount}`, icon: Boxes, tone: "blue" as const },
     { label: "组件包", value: state.packageTree?.length ?? state.themePackages.length, detail: `${state.themePackages.length} 个已启用`, icon: FolderOpen, tone: "purple" as const },
     { label: "主题", value: state.themePackages.reduce((total, pkg) => total + pkg.themes.length, 0), detail: "正在使用包内主题", icon: Paintbrush, tone: "amber" as const },
-    { label: "布局状态", value: state.desktopLayout.layoutLocked ? "已锁定" : "可编辑", detail: `${lockedCount} / ${runningWidgets.length} 已锁定`, icon: Lock, tone: "green" as const },
+    { label: "布局状态", value: lockedCount > 0 ? `${lockedCount} 已锁定` : "全部解锁", detail: `共 ${runningWidgets.length} 个组件 | 实例级锁定`, icon: Lock, tone: "green" as const },
     { label: "异常", value: errorCount, detail: errorCount > 0 ? "需要关注" : "全部正常", icon: Bug, tone: "red" as const }
   ] as const;
   const recentActivity = [
@@ -277,17 +277,9 @@ function Overview({ state, run, refresh, navigate }: { state: ManagerState; run:
               <Plus data-icon="inline-start" />
               添加组件
             </Button>
-            <Button variant="outline" onClick={async () => {
-              try {
-                const locked = state.desktopLayout.layoutLocked;
-                await invokeManager("manager.setLayoutLocked", { locked: !locked });
-                await refresh(locked ? "布局已解锁" : "布局已锁定");
-              } catch (err) {
-                toast.error(err instanceof Error ? err.message : String(err));
-              }
-            }}>
+            <Button variant="outline" onClick={() => navigate("Running Widgets")}>
               <Lock data-icon="inline-start" />
-              {state.desktopLayout.layoutLocked ? "解锁布局" : "锁定布局"}
+              管理组件锁定
             </Button>
             <Button variant="outline" onClick={() => run(() => invokeManager("manager.resetDesktopPositions"), "组件位置已恢复默认")}>
               <RotateCcw data-icon="inline-start" />
@@ -579,9 +571,8 @@ function DesktopLayout({ state, run }: { state: ManagerState; run: RunFn }) {
     <div className="grid gap-4 lg:grid-cols-3">
       <section className="rounded-lg border border-desk-line bg-white p-5 lg:col-span-2">
         <SectionHeader icon={LayoutGrid} title="Layout State" subtitle="Desktop placement is auto-saved. This page keeps only lightweight layout operations." />
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <StatusTile label="Edit mode" value={state.desktopLayout.editMode ? "On" : "Off"} icon={state.desktopLayout.editMode ? Unlock : Lock} />
-          <StatusTile label="Layout lock" value={state.desktopLayout.layoutLocked ? "Locked" : "Unlocked"} icon={Lock} />
           <StatusTile label="Auto-save" value={state.desktopLayout.autoSaveState} icon={RefreshCw} />
         </div>
       </section>

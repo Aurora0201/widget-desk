@@ -33,15 +33,80 @@ public enum DataFreshness
     Error
 }
 
-public sealed record WidgetDefinition(
-    string Id,
-    string Name,
-    string DefaultRenderer,
-    WpfSize DefaultSize,
-    WidgetInteractionMode DefaultInteractionMode,
-    bool CanResize,
-    IReadOnlyList<string> RequiredDataKeys,
-    IReadOnlyList<string> Permissions);
+public sealed class WidgetDefinition
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public string PackageId { get; init; } = "widgetdesk-core";
+    public string CategoryId { get; init; } = "";
+    public string Description { get; init; } = "";
+    public required string DefaultRenderer { get; init; }
+    public WpfSize DefaultSize { get; init; }
+    public WidgetInteractionMode DefaultInteractionMode { get; init; }
+    public bool CanResize { get; init; }
+    public string DefaultSizePresetId { get; init; } = "medium";
+    public string DefaultThemeId { get; init; } = "macos-glass";
+    public IReadOnlyList<WidgetSizePreset> SizePresets { get; init; } = [];
+    public required IReadOnlyList<string> RequiredDataKeys { get; init; }
+    public required IReadOnlyList<string> Permissions { get; init; }
+}
+
+public sealed record WidgetSizePreset(string Id, string DisplayName, double Width, double Height, string Description);
+
+public sealed class WidgetPackageManifest
+{
+    public string Id { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string Author { get; set; } = "";
+    public string Version { get; set; } = "";
+    public bool Protected { get; set; }
+    public string DefaultThemeId { get; set; } = "";
+    public List<WidgetCategoryManifest> Categories { get; set; } = [];
+    public List<string> WidgetDefinitionIds { get; set; } = [];
+    public List<string> ThemeIds { get; set; } = [];
+}
+
+public sealed class WidgetCategoryManifest
+{
+    public string Id { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public int SortOrder { get; set; }
+}
+
+public sealed class WidgetDefinitionManifest
+{
+    public string WidgetType { get; set; } = "";
+    public string PackageId { get; set; } = "";
+    public string CategoryId { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string DefaultRenderer { get; set; } = "wpf";
+    public string DefaultSizePresetId { get; set; } = "";
+    public string DefaultThemeId { get; set; } = "";
+    public List<WidgetSizePresetManifest> SizePresets { get; set; } = [];
+    public List<string> RequiredDataKeys { get; set; } = [];
+    public List<string> Permissions { get; set; } = [];
+    public JsonObject SettingsSchema { get; set; } = new();
+}
+
+public sealed class WidgetSizePresetManifest
+{
+    public string Id { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public double Width { get; set; }
+    public double Height { get; set; }
+    public string Description { get; set; } = "";
+}
+
+public sealed class ThemeManifest
+{
+    public string Id { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string PackageId { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string Accent { get; set; } = "";
+    public Dictionary<string, string> Tokens { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+}
 
 public sealed class WidgetInstance
 {
@@ -159,6 +224,9 @@ public sealed class WebWidgetManifest
 [JsonSerializable(typeof(Dictionary<string, string>))]
 [JsonSerializable(typeof(ManagerBridgeEnvelope))]
 [JsonSerializable(typeof(ManagerBridgeResponse))]
+[JsonSerializable(typeof(WidgetPackageManifest))]
+[JsonSerializable(typeof(WidgetDefinitionManifest))]
+[JsonSerializable(typeof(ThemeManifest))]
 public partial class WidgetDeskJsonContext : JsonSerializerContext;
 
 public sealed class JsonObject : Dictionary<string, object?>

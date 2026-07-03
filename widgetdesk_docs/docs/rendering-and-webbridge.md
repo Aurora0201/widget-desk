@@ -145,9 +145,11 @@ Error response:
 ## Web Widget Package
 
 ```text
-widgets/
+packages/
   weather-card/
-    widget.json
+    package.json
+    widgets/
+      weather.json
     dist/
       index.html
       assets/

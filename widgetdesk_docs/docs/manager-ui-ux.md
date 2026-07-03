@@ -69,6 +69,29 @@ PackageCatalog
 
 Until package import exists, `WidgetDesk Core` should still be represented as a first-class package in this catalog.
 
+The current implementation still registers the five system widgets from C# in `PluginHost.RegisterBuiltIns`. That is a compatibility layer. The product model should move those definitions into a local built-in package folder so the Manager can show the same package structure that external packages will use.
+
+Preferred built-in package shape:
+
+```text
+packages/
+  widgetdesk-core/
+    package.json
+    widgets/
+      clock.json
+      performance.json
+      launcher.json
+      weather.json
+      calendar.json
+    themes/
+      macos-glass.json
+      minimal-solid.json
+    assets/
+      previews/
+```
+
+Use `widgetdesk-core` or `system` as the built-in package id. Avoid `default` because it conflicts with default layout, default theme, and default settings language.
+
 **Widget Group**:
 A display category inside a package. Groups help users browse and filter widgets.
 
@@ -283,7 +306,6 @@ type PackageThemeView = {
 ```ts
 type DesktopLayoutState = {
   editMode: boolean;
-  layoutLocked: boolean;
   autoSaveState: "Idle" | "Pending" | "Saving" | "Error";
   lastSavedAt?: string;
 };
@@ -317,7 +339,12 @@ manager.setWidgetEnabled({
   enabled: boolean;
 })
 
-manager.setLayoutLocked({
+manager.setWidgetLocked({
+  instanceId: string;
+  locked: boolean;
+})
+
+manager.setAllWidgetsLocked({
   locked: boolean;
 })
 
@@ -369,8 +396,20 @@ Desktop Layout flow:
 WindowManager edit state + ConfigStore auto-save state
   -> ManagerPresentation.desktopLayout
   -> React Desktop Layout
-  -> lock/reset/restore commands through ManagerBridge
+  -> reset/restore/reload commands through ManagerBridge
 ```
+
+Locking flow:
+
+```text
+Running Widgets instance row
+  -> manager.setWidgetLocked(instanceId, locked)
+  -> ConfigStore updates WidgetInstance.locked in layout.json
+  -> WidgetRuntime reloads or updates that instance
+  -> WidgetWindow drag behavior checks the instance lock
+```
+
+There is no product-level global layout lock. A future "lock all widgets" action may exist, but it is a batch update over every widget instance's `locked` value, not a separate `layoutLocked` state.
 
 React may keep local UI state such as selected package node, selected widget definition, expanded tree nodes, and active filter text. Source-of-truth state remains in C# runtime modules and returns through `manager.getState`.
 
@@ -405,6 +444,8 @@ Recommended content:
   - add widget
   - open config folder
   - reload layout
+
+Do not show a global lock or unlock action on Overview. Users lock individual Desktop Widgets from Running Widgets. If a bulk lock action is added later, label it as "Lock all widgets" and implement it by changing each instance lock state.
 
 Do not show `core.clock`, `webview2`, `instanceId`, raw settings JSON, or DataHub internals on the default Overview page.
 
@@ -502,12 +543,11 @@ Purpose: provide lightweight desktop-level layout operations without introducing
 
 Desktop Layout actions:
 
-- lock or unlock desktop layout editing
 - restore default layout
 - reset positions
 - optionally reload layout from disk for diagnostics
 
-The default behavior is automatic saving after users place widgets. Do not introduce manual layout profile management, named layout schemes, or advanced multi-layout workflows at this stage.
+The default behavior is automatic saving after users place widgets. Do not introduce manual layout profile management, named layout schemes, advanced multi-layout workflows, or a separate global layout lock at this stage.
 
 ## Widget Packages Page
 
@@ -613,8 +653,8 @@ Purpose: configure global behavior.
 Recommended groups:
 
 - Startup: tray icon, future autostart
-- Window behavior: default click-through policy, edit-mode shortcut, lock behavior
-- Layout: edit lock, restore defaults, reset positions, optional grid snapping
+- Window behavior: default click-through policy and edit-mode shortcut
+- Layout: restore defaults, reset positions, optional grid snapping
 - WebView2: max Web Widgets, developer tools, external navigation policy
 - Data: refresh intervals and low-power mode
 
@@ -689,7 +729,7 @@ Replace the default developer table with a user-friendly Running Widgets list. S
 
 ### Phase 4: Desktop Layout Controls
 
-Add lightweight layout actions: lock/unlock editing, restore defaults, reset positions, and automatic save confirmation. Do not build layout profile management.
+Add lightweight layout actions: restore defaults, reset positions, reload diagnostics, and automatic save confirmation. Do not build layout profile management. Lock and unlock are instance actions in Running Widgets. Desktop Layout keeps reset, restore, reload, and auto-save visibility only.
 
 ### Phase 5: Widget Package Catalog
 
@@ -715,7 +755,8 @@ manager.addWidget
 manager.updateDesktopWidget
 manager.switchSizePreset
 manager.updatePlacement
-manager.setLayoutLocked
+manager.setWidgetLocked
+manager.setAllWidgetsLocked
 manager.resetDesktopPositions
 manager.restoreDefaultLayout
 manager.removeDesktopWidget

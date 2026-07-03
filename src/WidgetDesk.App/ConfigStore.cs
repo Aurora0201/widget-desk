@@ -57,6 +57,12 @@ public sealed class ConfigStore : IDisposable
     public string AppTomlPath => Path.Combine(ConfigDirectory, "app.toml");
     public string PluginsPath => Path.Combine(ConfigDirectory, "plugins.json");
     public AppSettings AppSettings { get; private set; }
+    public string PackagesDirectory => Path.Combine(_baseDirectory, "packages");
+
+    public PackageCatalog LoadPackageCatalog()
+    {
+        return PackageCatalog.Load(PackagesDirectory);
+    }
 
     public IReadOnlyList<WidgetInstance> LoadWidgetInstances(IReadOnlyDictionary<string, WidgetDefinition> definitions)
     {
@@ -210,17 +216,47 @@ public sealed class ConfigStore : IDisposable
 
     public string GetPackageDefaultTheme(string packageId)
     {
+        // The package's default theme is the current global theme setting.
+        // Catalog defaultThemeId is only for initial seeding; runtime changes
+        // are stored in AppSettings.Theme (written by SwitchTheme).
+        _ = packageId;
         return AppSettings.Theme;
     }
 
     public void SetPackageDefaultTheme(string packageId, string themeId)
     {
-        if (!ManagerPresentation.BuiltInPackageId.Equals(packageId, StringComparison.OrdinalIgnoreCase))
+        var catalog = LoadPackageCatalog();
+        if (catalog.Packages.Count > 0 && !catalog.Packages.ContainsKey(packageId))
         {
             throw new NotSupportedException($"Unknown package '{packageId}'.");
         }
 
+        if (catalog.Themes.Count > 0 && !string.IsNullOrWhiteSpace(themeId) &&
+            !catalog.Themes.ContainsKey(themeId))
+        {
+            throw new NotSupportedException($"Theme '{themeId}' not found in package '{packageId}'.");
+        }
+
         SwitchTheme(themeId);
+    }
+
+    public void SetWidgetLocked(string instanceId, bool locked)
+    {
+        var item = _layout.Widgets.FirstOrDefault(w => w.InstanceId == instanceId);
+        if (item is null) return;
+        item.Locked = locked;
+        SaveLayoutImmediately();
+        LayoutChanged?.Invoke([]);
+    }
+
+    public void SetAllWidgetsLocked(bool locked)
+    {
+        foreach (var item in _layout.Widgets)
+        {
+            item.Locked = locked;
+        }
+        SaveLayoutImmediately();
+        LayoutChanged?.Invoke([]);
     }
 
     public void SetLayoutLocked(bool locked)
@@ -714,15 +750,42 @@ public sealed class ConfigStore : IDisposable
         var prefix = widgetType.Replace("core.", "");
         var instanceId = GenerateUniqueInstanceId(prefix);
 
+        var catalog = LoadPackageCatalog();
+        catalog.WidgetDefinitions.TryGetValue(widgetType, out var manifest);
+
         if (string.IsNullOrWhiteSpace(renderer))
         {
-            renderer = GetDefaultRenderer(widgetType);
+            renderer = manifest?.DefaultRenderer ?? GetDefaultRenderer(widgetType);
         }
 
         var bounds = GetDefaultBounds(widgetType);
+        if (manifest is not null)
+        {
+            var preset = manifest.SizePresets.FirstOrDefault(p =>
+                string.Equals(p.Id, manifest.DefaultSizePresetId, StringComparison.OrdinalIgnoreCase));
+            if (preset is not null)
+            {
+                bounds = new WidgetBounds { X = bounds.X, Y = bounds.Y, Width = preset.Width, Height = preset.Height };
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(themeId))
+        {
+            themeId = manifest?.DefaultThemeId;
+        }
         if (string.IsNullOrWhiteSpace(themeId))
         {
             themeId = AppSettings.Theme;
+        }
+
+        if (catalog.Packages.Count > 0 && manifest is not null && !string.IsNullOrWhiteSpace(themeId))
+        {
+            var themePackageId = manifest.PackageId;
+            var themesForPackage = catalog.GetThemesForPackage(themePackageId);
+            if (themesForPackage.Count > 0 && themesForPackage.All(t => !string.Equals(t.Id, themeId, StringComparison.OrdinalIgnoreCase)))
+            {
+                themeId = themesForPackage.FirstOrDefault()?.Id ?? themeId;
+            }
         }
 
         var interactionMode = GetDefaultInteractionMode(widgetType);

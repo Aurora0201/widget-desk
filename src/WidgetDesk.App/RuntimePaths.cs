@@ -32,6 +32,7 @@ public sealed record RuntimePaths
     public string WidgetsDirectory => Path.Combine(ConfigDirectory, "widgets");
     public string ThemesDirectory => Path.Combine(UserDataDirectory, "themes");
     public string WebWidgetsDirectory => Path.Combine(UserDataDirectory, "widgets");
+    public string PackagesDirectory => Path.Combine(UserDataDirectory, "packages");
     public string LayoutPath => Path.Combine(ConfigDirectory, "layout.json");
     public string AppTomlPath => Path.Combine(ConfigDirectory, "app.toml");
     public string PluginsPath => Path.Combine(ConfigDirectory, "plugins.json");
@@ -39,6 +40,7 @@ public sealed record RuntimePaths
     public string BundledConfigDirectory => Path.Combine(BundledDefaultsDirectory, "config");
     public string BundledWidgetsDirectory => Path.Combine(BundledDefaultsDirectory, "widgets");
     public string BundledThemesDirectory => Path.Combine(BundledDefaultsDirectory, "themes");
+    public string BundledPackagesDirectory => Path.Combine(BundledDefaultsDirectory, "packages");
 
     /// <summary>Seeds missing user config files from bundled defaults directory, then falls back to inline defaults.</summary>
     public static void SeedFromBundledOrDefaults(RuntimePaths paths)
@@ -47,6 +49,7 @@ public sealed record RuntimePaths
         Directory.CreateDirectory(paths.WidgetsDirectory);
         Directory.CreateDirectory(paths.ThemesDirectory);
         Directory.CreateDirectory(paths.WebWidgetsDirectory);
+        Directory.CreateDirectory(paths.PackagesDirectory);
 
         SeedFile(paths.AppTomlPath,
             paths.BundledConfigDirectory, "app.toml",
@@ -113,6 +116,7 @@ max_web_widgets = 5
 """);
 
         SeedWeatherPackage(paths);
+        SeedPackages(paths);
 
         if (!File.Exists(paths.LayoutPath))
         {
@@ -262,6 +266,41 @@ max_web_widgets = 5
 </body>
 </html>
 """);
+            }
+        }
+    }
+
+    private static void SeedPackages(RuntimePaths paths)
+    {
+        if (!Directory.Exists(paths.BundledPackagesDirectory))
+        {
+            return;
+        }
+
+        foreach (var bundledPackageDir in Directory.EnumerateDirectories(paths.BundledPackagesDirectory))
+        {
+            var packageId = Path.GetFileName(bundledPackageDir);
+            var userPackageDir = Path.Combine(paths.PackagesDirectory, packageId);
+            if (Directory.Exists(userPackageDir))
+            {
+                continue;
+            }
+
+            CopyDirectory(bundledPackageDir, userPackageDir);
+        }
+    }
+
+    private static void CopyDirectory(string sourceDir, string targetDir)
+    {
+        Directory.CreateDirectory(targetDir);
+        foreach (var file in Directory.EnumerateFiles(sourceDir, "*", SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(sourceDir, file);
+            var target = Path.Combine(targetDir, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            if (!File.Exists(target))
+            {
+                File.Copy(file, target, false);
             }
         }
     }

@@ -62,7 +62,6 @@ export type Placement = {
 
 export type DesktopLayoutState = {
   editMode: boolean;
-  layoutLocked: boolean;
   autoSaveState: "Idle" | "Pending" | "Saving" | "Error";
   lastSavedAt?: string;
 };

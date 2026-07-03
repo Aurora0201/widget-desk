@@ -118,7 +118,6 @@ function previewState() {
     },
     desktopLayout: {
       editMode: false,
-      layoutLocked: true,
       autoSaveState: "Idle",
       lastSavedAt: ""
     },

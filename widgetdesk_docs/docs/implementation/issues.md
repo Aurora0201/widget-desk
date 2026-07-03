@@ -179,7 +179,7 @@ This issue should not add new widget features. It should harden the app boundary
 
 - [x] `dotnet publish` produces a runnable package under `artifacts/widgetdesk-mvp/`.
 - [x] The published app starts without depending on `src/WidgetDesk.App/config`, `src/WidgetDesk.App/themes`, or source-tree widget assets.
-- [x] The published package contains `defaults/` and does not contain editable top-level `config/`, `themes`, or `widgets` directories.
+- [x] The published package contains `defaults/` and does not contain editable top-level `config/`, `themes`, `widgets`, or `packages` directories.
 - [x] User-writable config is stored outside the publish directory, at `%AppData%/WidgetDesk`.
 - [x] First launch seeds default `app.toml`, `layout.json`, widget settings, themes, and bundled web widget assets into the user config root.
 - [x] User layout, widget settings, and theme choice survive restart.
@@ -361,10 +361,10 @@ ManagerState
 - [ ] Add Widget Library package tree: package -> optional category/group -> widget definition.
 - [ ] Clicking a library widget shows Widget Definition details, not running instance configuration.
 - [ ] Add or rename Running Widgets page for concrete instance management.
-- [ ] Add Desktop Layout page for lock/unlock, restore defaults, reset positions, and optional reload diagnostics.
+- [ ] Add Desktop Layout page for restore defaults, reset positions, auto-save visibility, and optional reload diagnostics.
 - [ ] Do not add named layout profiles or complex layout scheme management.
 - [ ] Update ManagerBridge state with `packageTree`, `runningWidgets`, and `desktopLayout`.
-- [ ] Add or update ManagerBridge commands for `manager.addWidget`, `manager.switchSizePreset`, `manager.updatePlacement`, `manager.setLayoutLocked`, `manager.resetDesktopPositions`, and `manager.restoreDefaultLayout`.
+- [ ] Add or update ManagerBridge commands for `manager.addWidget`, `manager.switchSizePreset`, `manager.updatePlacement`, `manager.setWidgetLocked`, `manager.setAllWidgetsLocked`, `manager.resetDesktopPositions`, and `manager.restoreDefaultLayout`.
 - [ ] Add package-owned theme state: package default theme, widget definition default theme, and widget instance theme.
 - [ ] Add `manager.switchInstanceTheme` for changing an existing instance's package theme.
 - [ ] Add `manager.setPackageDefaultTheme` and ensure it affects only future instances.

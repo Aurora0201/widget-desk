@@ -275,6 +275,28 @@ public sealed class AppHost : IDisposable
         await _runtime.UpdateSettingsAsync(instanceId, settings);
     }
 
+    public async Task SetWidgetLockedAsync(string instanceId, bool locked)
+    {
+        if (_configStore is null || _runtime is null)
+        {
+            return;
+        }
+
+        _configStore.SetWidgetLocked(instanceId, locked);
+        await _runtime.ReloadLayoutAsync();
+    }
+
+    public async Task SetAllWidgetsLockedAsync(bool locked)
+    {
+        if (_configStore is null || _runtime is null)
+        {
+            return;
+        }
+
+        _configStore.SetAllWidgetsLocked(locked);
+        await _runtime.ReloadLayoutAsync();
+    }
+
     public async Task SetLayoutLockedAsync(bool locked)
     {
         if (_configStore is null)

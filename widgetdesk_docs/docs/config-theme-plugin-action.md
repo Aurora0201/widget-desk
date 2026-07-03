@@ -16,13 +16,20 @@ Use multiple configuration files by responsibility instead of one large `config.
       clock-main.json
       weather-main.json
       performance-main.json
-  themes/
-    macos-glass.json
-    minimal-solid.json
-  widgets/
-    weather-card/
-      widget.json
-      dist/index.html
+  packages/
+    widgetdesk-core/
+      package.json
+      widgets/
+        clock.json
+        performance.json
+        launcher.json
+        weather.json
+        calendar.json
+      themes/
+        macos-glass.json
+        minimal-solid.json
+      assets/
+        previews/
 ```
 
 Published builds seed this user directory from read-only bundled defaults in `artifacts/widgetdesk-mvp/defaults/`. Development and smoke tests can override the user directory with `--user-data-dir <path>`.
@@ -37,7 +44,9 @@ Published builds seed this user directory from read-only bundled defaults in `ar
 
 `plugins.json` stores plugin enablement and plugin-specific state.
 
-Packaged output should not contain editable top-level `config/`, `themes/`, or `widgets/` directories. Those are user state and belong under `%AppData%/WidgetDesk`; packaged defaults belong under `defaults/`.
+`packages/<packageId>/` stores installed package author data: package metadata, widget definitions, package-owned themes, assets, and web widget files. The built-in system widgets should live in a protected package folder such as `widgetdesk-core` or `system`.
+
+Packaged output should not contain editable top-level `config/`, `themes/`, `widgets/`, or `packages/` directories. User-writable state and installed package copies belong under `%AppData%/WidgetDesk`; packaged defaults belong under `defaults/`.
 
 ## Layout Data Shape
 
@@ -70,6 +79,7 @@ Rules:
 
 - `selectedSizePresetId` must reference a preset on the corresponding `WidgetDefinition`.
 - `themeId` must reference a Package Theme owned by the same Widget Package as the corresponding `WidgetDefinition`.
+- `locked` is per widget instance. There is no persistent global layout lock.
 - `placement` is the persisted position model.
 - Width and height are not stored as normal user layout state.
 - Existing `bounds` data may be read during migration and shown in Developer diagnostics, but new writes should prefer `selectedSizePresetId` and `placement`.
@@ -78,6 +88,29 @@ Rules:
 ## Widget Definition Data Shape
 
 Widget definitions are package-owned author data, not user state.
+
+The five built-in system widgets should follow the same package file model as imported widgets. Their WPF renderers and trusted data/action providers can still be implemented in C#, but their package identity, category, display name, description, size presets, default theme, permissions, and preview metadata should be read from package manifests.
+
+Recommended built-in package layout:
+
+```text
+packages/
+  widgetdesk-core/
+    package.json
+    widgets/
+      clock.json
+      performance.json
+      launcher.json
+      weather.json
+      calendar.json
+    themes/
+      macos-glass.json
+      minimal-solid.json
+    assets/
+      previews/
+```
+
+`widgetdesk-core` is preferred over `default` because the latter is overloaded with default layout, default theme, and default settings.
 
 ```json
 {
@@ -144,6 +177,20 @@ Rules:
 ```
 
 The Manager's Widget Library should render this as package -> category -> widget. Runtime registries can stay optimized for lookup by id, but the Manager should not reconstruct package structure from hardcoded strings.
+
+## Package Discovery
+
+Package discovery scans installed package folders:
+
+```text
+%AppData%/WidgetDesk/packages/*/package.json
+  -> package metadata
+  -> widgets/*.json as WidgetDefinition author data
+  -> themes/*.json as package-owned ThemeManifest author data
+  -> assets/* as package assets
+```
+
+The current C# `PluginHost.RegisterBuiltIns` path is only a compatibility layer. The desired source of truth is a package catalog loaded from package manifests, including the protected built-in `widgetdesk-core` package.
 
 ## Hot Reload
 
@@ -258,7 +305,9 @@ Running Widgets instance details
 
 The first plugin goal is internal extensibility, not a public marketplace.
 
-Built-in widgets should register through the plugin model so the runtime is not hardcoded around specific widget types.
+Built-in widgets should register through the plugin/package model so the runtime is not hardcoded around specific widget types.
+
+C# remains the place for trusted implementations such as WPF renderers, built-in data providers, and built-in actions. It should not be the only source of product metadata for the five system widgets.
 
 Registries:
 
@@ -298,8 +347,11 @@ Do not make the React Manager infer package trees from display names or widget g
 Web Widget packages are the earliest external extension shape:
 
 ```text
-widgets/
+packages/
   nice-weather/
+    package.json
+    widgets/
+      weather.json
     widget.json
     dist/
       index.html

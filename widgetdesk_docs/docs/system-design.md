@@ -23,9 +23,9 @@ WidgetDesk.App
 
 **RuntimePaths** resolves the read-only bundled defaults directory and the user-writable data directory. The default user directory is `%AppData%/WidgetDesk`; tests and smoke commands can override it with `--user-data-dir`.
 
-**ConfigStore** owns configuration seeding, loading, validation, migration, watching, semantic diffs, hot reload events, debounced writes, backups, and atomic writes. It also provides layout management commands: `SetLayoutLocked` persists to `LayoutDocument.LayoutLocked`; `ResetDesktopPositions` repositions instances by matching `WidgetType` to default layout positions; and `RestoreDefaultLayout` replaces the full layout document with default widgets.
+**ConfigStore** owns configuration seeding, loading, validation, migration, watching, semantic diffs, hot reload events, debounced writes, backups, and atomic writes. It also provides layout management commands: `ResetDesktopPositions` repositions instances by matching `WidgetType` to default layout positions, and `RestoreDefaultLayout` replaces the full layout document with default widgets. Lock state belongs to each widget instance, not to the whole layout document.
 
-**PluginHost** owns capability discovery and registration. It feeds specific registries instead of becoming one giant registry.
+**PluginHost** owns capability discovery and registration. It feeds specific registries instead of becoming one giant registry. Built-in widgets may still use C# renderers, data providers, and actions, but their package, category, widget, size preset, and theme metadata should come from an installed built-in package manifest instead of hardcoded `RegisterWidget` calls.
 
 **WidgetRuntime** turns layout and settings into running widget instances. It resolves widget definitions, creates renderers, connects instances to windows, and handles renderer rebuilds.
 
@@ -61,6 +61,27 @@ WidgetPackage
   dataProviderIds[]
   actionIds[]
 ```
+
+Installed packages are local folders. The built-in package should be represented by a real package folder such as `packages/widgetdesk-core` or `packages/system`, not by Manager hardcoded labels.
+
+```text
+packages/
+  widgetdesk-core/
+    package.json
+    widgets/
+      clock.json
+      performance.json
+      launcher.json
+      weather.json
+      calendar.json
+    themes/
+      macos-glass.json
+      minimal-solid.json
+    assets/
+      previews/
+```
+
+`widgetdesk-core` is preferred over `default` because it describes ownership. `default` is ambiguous with default layout, default theme, and default settings.
 
 ```text
 WidgetCategory
@@ -121,6 +142,8 @@ Rules:
 
 - `WidgetPackage`, `WidgetCategory`, `WidgetDefinition`, `SizePreset`, package themes, package default theme, data providers, and actions are package-owned author data.
 - `WidgetInstance.selectedSizePresetId`, `WidgetInstance.themeId`, `WidgetInstance.placement`, `enabled`, `locked`, and `settingsRef` are user state.
+- The five built-in system widgets are package-owned author data. The current C# `PluginHost.RegisterBuiltIns` registration is a compatibility layer, not the desired source of truth.
+- C# can still own trusted implementations such as WPF renderers, data providers, and action handlers. It should not be the only place that defines package identity, categories, user-facing widget names, size presets, or package themes.
 - `WidgetInstance.themeId` must reference a Package Theme from the same Widget Package as its Widget Definition.
 - `WidgetDefinition.defaultThemeId` can override the package default theme for that widget type.
 - `WidgetPackage.defaultThemeId` affects only future instances created after the default changes.
@@ -184,7 +207,7 @@ RunningWidgetRow
   runtimeHealth
 ```
 
-`PackageTreeNode` is used by the Widget Library. `RunningWidgetRow` is used by Running Widgets. Desktop Layout receives only layout-level state such as edit lock, auto-save status, and last reset/default-restore result.
+`PackageTreeNode` is used by the Widget Library. `RunningWidgetRow` is used by Running Widgets. Desktop Layout receives only lightweight desktop state such as edit mode, auto-save status, and last reset/default-restore result. It must not expose a global layout lock as if it overrides instance locks.
 
 ## Dependency Direction
 
@@ -209,9 +232,11 @@ AppHost starts
   -> RuntimePaths resolves bundled defaults and user data
   -> ConfigStore seeds missing user files
   -> ConfigStore loads app.toml
+  -> PackageCatalog discovers installed package folders
+  -> PackageCatalog loads package.json, widgets/*.json, and themes/*.json
   -> ThemeEngine initializes
   -> DataHub initializes
-  -> PluginHost registers built-in capabilities
+  -> PluginHost registers trusted implementations and package-backed capabilities
   -> ConfigStore loads layout.json and widgets/*.json
   -> WidgetRuntime resolves WidgetInstance records
   -> RendererRegistry creates renderers
@@ -288,7 +313,8 @@ manager.switchSizePreset
 manager.updatePlacement
 manager.switchInstanceTheme
 manager.setPackageDefaultTheme
-manager.setLayoutLocked
+manager.setWidgetLocked
+manager.setAllWidgetsLocked
 manager.resetDesktopPositions
 manager.restoreDefaultLayout
 manager.reloadLayout
@@ -298,6 +324,8 @@ manager.updateWidgetSettings
 ```
 
 `manager.updateDesktopWidget` may remain temporarily for compatibility, but new UI should call task-specific commands. If it accepts raw bounds, that path belongs in Developer diagnostics only.
+
+`manager.setAllWidgetsLocked` is a batch convenience command that rewrites each `WidgetInstance.locked`. It is not a separate global lock state. New UI should prefer per-instance lock controls in Running Widgets and should avoid presenting a global "layout locked" state.
 
 ## Recommended Solution Shape
 

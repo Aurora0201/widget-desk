@@ -346,8 +346,13 @@ public sealed class ManagerBridge
             case "manager.updatePlacement":
                 await UpdatePlacementAsync(parameters);
                 return BuildState();
-            case "manager.setLayoutLocked":
-                await _host.SetLayoutLockedAsync(RequireBool(parameters, "locked"));
+            case "manager.setWidgetLocked":
+                await _host.SetWidgetLockedAsync(
+                    RequireString(parameters, "instanceId"),
+                    RequireBool(parameters, "locked"));
+                return BuildState();
+            case "manager.setAllWidgetsLocked":
+                await _host.SetAllWidgetsLockedAsync(RequireBool(parameters, "locked"));
                 return BuildState();
             case "manager.resetDesktopPositions":
                 await _host.ResetDesktopPositionsAsync();
@@ -421,7 +426,6 @@ public sealed class ManagerBridge
             desktopLayout = new
             {
                 editMode = _host.IsEditMode,
-                layoutLocked = _host.GetLayoutLocked(),
                 autoSaveState = "Idle",
                 lastSavedAt = ""
             },

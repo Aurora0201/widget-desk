@@ -100,7 +100,7 @@ public sealed class CoreRuntimeTests
                 InteractionMode = WidgetInteractionMode.Passive,
                 Settings = new JsonObject { ["showSeconds"] = true }
             };
-            var definition = new WidgetDefinition("core.clock", "Clock", "wpf", new System.Windows.Size(320, 150), WidgetInteractionMode.Passive, true, ["time.now"], ["data.time.read"]);
+            var definition = new WidgetDefinition { Id = "core.clock", Name = "Clock", DefaultRenderer = "wpf", DefaultSize = new System.Windows.Size(320, 150), DefaultInteractionMode = WidgetInteractionMode.Passive, CanResize = true, RequiredDataKeys = ["time.now"], Permissions = ["data.time.read"] };
             var renderer = new ClockRenderer(new WidgetRuntimeContext(instance, definition, config, dataHub, theme, actions));
 
             await renderer.InitializeAsync();
@@ -538,7 +538,7 @@ public sealed class CoreRuntimeTests
     {
         var definitions = new Dictionary<string, WidgetDefinition>(StringComparer.OrdinalIgnoreCase)
         {
-            ["core.clock"] = new("core.clock", "Clock", "wpf", new System.Windows.Size(320, 150), WidgetInteractionMode.Passive, true, ["time.now"], ["data.time.read"])
+            ["core.clock"] = new WidgetDefinition { Id = "core.clock", Name = "Clock", DefaultRenderer = "wpf", DefaultSize = new System.Windows.Size(320, 150), DefaultInteractionMode = WidgetInteractionMode.Passive, CanResize = true, RequiredDataKeys = ["time.now"], Permissions = ["data.time.read"] }
         };
         var items = new[]
         {
@@ -569,7 +569,7 @@ public sealed class CoreRuntimeTests
     {
         var definitions = new Dictionary<string, WidgetDefinition>(StringComparer.OrdinalIgnoreCase)
         {
-            ["core.weather"] = new("core.weather", "Weather", "webview2", new System.Windows.Size(360, 220), WidgetInteractionMode.Passive, true, ["weather.current"], ["data.weather.read"])
+            ["core.weather"] = new WidgetDefinition { Id = "core.weather", Name = "Weather", DefaultRenderer = "webview2", DefaultSize = new System.Windows.Size(360, 220), DefaultInteractionMode = WidgetInteractionMode.Passive, CanResize = true, RequiredDataKeys = ["weather.current"], Permissions = ["data.weather.read"] }
         };
 
         var cards = ManagerPresentation.BuildWidgetLibrary(definitions);
@@ -592,8 +592,8 @@ public sealed class CoreRuntimeTests
     {
         var definitions = new Dictionary<string, WidgetDefinition>(StringComparer.OrdinalIgnoreCase)
         {
-            ["core.clock"] = new("core.clock", "Clock", "wpf", new System.Windows.Size(320, 150), WidgetInteractionMode.Passive, true, ["time.now"], ["data.time.read"]),
-            ["core.weather"] = new("core.weather", "Weather", "webview2", new System.Windows.Size(360, 220), WidgetInteractionMode.Passive, true, ["weather.current"], ["data.weather.read"])
+            ["core.clock"] = new WidgetDefinition { Id = "core.clock", Name = "Clock", DefaultRenderer = "wpf", DefaultSize = new System.Windows.Size(320, 150), DefaultInteractionMode = WidgetInteractionMode.Passive, CanResize = true, RequiredDataKeys = ["time.now"], Permissions = ["data.time.read"] },
+            ["core.weather"] = new WidgetDefinition { Id = "core.weather", Name = "Weather", DefaultRenderer = "webview2", DefaultSize = new System.Windows.Size(360, 220), DefaultInteractionMode = WidgetInteractionMode.Passive, CanResize = true, RequiredDataKeys = ["weather.current"], Permissions = ["data.weather.read"] }
         };
 
         var packages = ManagerPresentation.BuildThemePackages(["minimal-solid", "macos-glass"], "macos-glass", definitions);

@@ -10,7 +10,7 @@ WidgetDesk can be published as a standalone Windows runtime package. This docume
 - Default user state: `%AppData%/WidgetDesk`
 - Temporary user state for tests: pass `--user-data-dir <path>`
 
-The published package must not contain editable top-level `config/`, `themes/`, or `widgets/` directories. Runtime user state is seeded from `defaults/` into the user data directory on first launch.
+The published package must not contain editable top-level `config/`, `themes/`, `widgets/`, or `packages/` directories. Runtime user state and installed package copies are seeded from `defaults/` into the user data directory on first launch.
 
 ## Build
 
@@ -52,14 +52,23 @@ On first launch, WidgetDesk seeds missing files into:
       launcher-main.json
       weather-main.json
       calendar-main.json
-  themes/
-    macos-glass.json
-    minimal-solid.json
-  widgets/
-    weather-card/
-      widget.json
-      dist/index.html
+  packages/
+    widgetdesk-core/
+      package.json
+      widgets/
+        clock.json
+        performance.json
+        launcher.json
+        weather.json
+        calendar.json
+      themes/
+        macos-glass.json
+        minimal-solid.json
+      assets/
+        previews/
 ```
+
+Current compatibility note: the codebase may still seed legacy `themes/` and `widgets/` directories until package-manifest discovery is implemented. New documentation and new implementation work should target `packages/widgetdesk-core`.
 
 Existing user files are not overwritten during normal startup.
 
@@ -119,7 +128,7 @@ No external API calls are made in the MVP.
 - [x] `scripts/publish-mvp.ps1` creates `artifacts/widgetdesk-mvp/WidgetDesk.App.exe`
 - [x] Published app starts without source-tree config dependencies
 - [x] Published package contains `defaults/`
-- [x] Published package does not contain editable top-level `config/`, `themes/`, or `widgets/`
+- [x] Published package does not contain editable top-level `config/`, `themes/`, `widgets/`, or `packages/`
 - [x] First launch seeds user state into `%AppData%/WidgetDesk` or the supplied `--user-data-dir`
 - [x] Existing smoke commands pass: `--smoke-reload-layout`, `--smoke-manager-crud`
 - [x] Package smoke passes: `--smoke-mvp-package`
