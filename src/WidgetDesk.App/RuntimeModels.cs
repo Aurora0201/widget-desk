@@ -154,6 +154,8 @@ public sealed class WebWidgetManifest
 [JsonSerializable(typeof(WidgetSettingsDocument))]
 [JsonSerializable(typeof(WebWidgetManifest))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
+[JsonSerializable(typeof(ManagerBridgeEnvelope))]
+[JsonSerializable(typeof(ManagerBridgeResponse))]
 public partial class WidgetDeskJsonContext : JsonSerializerContext;
 
 public sealed class JsonObject : Dictionary<string, object?>
