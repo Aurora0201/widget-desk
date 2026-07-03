@@ -262,6 +262,15 @@ Acceptance:
 - package themes can provide widget variants for widgets in the same package
 - package import, marketplace behavior, and full theme editing remain out of scope
 
+Current implementation status:
+
+- Implemented in commit `54733e2`.
+- `src/WidgetDesk.App/defaults/packages/widgetdesk-core/` is the built-in package source of truth.
+- `PackageCatalog` loads `package.json`, `widgets/*.json`, and `themes/*.json`.
+- `PluginHost` registers built-in widgets from package manifests when `widgetdesk-core` is present, with C# fallback kept only as compatibility.
+- Manager state now builds package tree, widget library, desktop widgets, running widgets, and theme packages from `PackageCatalog` plus runtime definitions.
+- Package default theme is stored per package in `AppSettings.PackageDefaultThemes` and serialized under `[package_defaults]` in `app.toml`.
+
 ## Stage 12: React Manager UI
 
 Goal: move Manager page rendering from WPF controls to a React UI hosted in WebView2 while preserving the WPF native shell and C# runtime ownership.
@@ -347,6 +356,14 @@ Acceptance:
 - existing built-in widgets continue running through trusted native renderers.
 - Web widgets continue using WebBridge for data and actions.
 - docs clearly state that public third-party native loading is trusted-code work and remains separate from marketplace/sandbox concerns.
+
+Current implementation status:
+
+- Implemented for the built-in package in commit `54733e2`.
+- Widget manifests include `renderer` and `implementationRef`.
+- Native built-ins use package metadata plus trusted built-in C# renderers.
+- `core.weather` uses `renderer: "webview2"` and `implementationRef: "web/weather-card/index.html"`.
+- `ConfigStore.ResolveWebWidgetEntry` resolves package-local `web/**` entries first, then falls back to legacy `widgets/*/widget.json` for compatibility.
 
 ## Later
 

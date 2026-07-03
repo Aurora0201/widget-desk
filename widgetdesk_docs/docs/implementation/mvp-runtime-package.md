@@ -64,11 +64,12 @@ On first launch, WidgetDesk seeds missing files into:
       themes/
         macos-glass.json
         minimal-solid.json
-      assets/
-        previews/
+      web/
+        weather-card/
+          index.html
 ```
 
-Current compatibility note: the codebase may still seed legacy `themes/` and `widgets/` directories until package-manifest discovery is implemented. New documentation and new implementation work should target `packages/widgetdesk-core`.
+Current compatibility note: the runtime now loads package manifests from `packages/widgetdesk-core` first. Legacy top-level `themes/` and `widgets/` directories may still be seeded for older ThemeEngine/Web Widget compatibility, but new runtime and Manager work should use the package catalog and package-local `web/**` assets.
 
 Existing user files are not overwritten during normal startup.
 

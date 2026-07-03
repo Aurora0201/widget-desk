@@ -115,12 +115,12 @@ packages/
 ```json
 {
   "widgetType": "core.clock",
-  "packageId": "widgetdesk.core",
+  "packageId": "widgetdesk-core",
   "categoryId": "time-date",
   "displayName": "Clock",
   "description": "Desktop time and date widget.",
   "renderer": "native",
-  "implementationRef": "builtin:WidgetDesk.ClockRenderer",
+  "implementationRef": "native:WidgetDesk.ClockRenderer",
   "defaultSizePresetId": "medium",
   "defaultThemeId": "macos-glass",
   "sizePresets": [
@@ -163,7 +163,7 @@ Rules:
 {
   "packages": [
     {
-      "id": "widgetdesk.core",
+      "id": "widgetdesk-core",
       "displayName": "System Widgets",
       "author": "WidgetDesk",
       "version": "0.1.0",
@@ -340,10 +340,12 @@ Plugin registers package metadata
   -> PackageCatalog stores package, categories, widgets, themes, assets, providers, actions
   -> WidgetRegistry stores WidgetDefinition by widgetType
   -> ThemeRegistry stores ThemeManifest by theme id
-  -> ManagerPresentation builds package tree and details from PackageCatalog + registries
+  -> ManagerBridge.BuildState builds package tree and details from PackageCatalog + runtime definitions
 ```
 
 Do not make the React Manager infer package trees from display names or widget groups.
+
+Current implementation note: as of commit `54733e2`, `ManagerPresentation` no longer owns package grouping as the source of truth. It remains a formatting and compatibility helper; package tree, theme packages, widget library, and running widget package ownership are built from `PackageCatalog`.
 
 ## Widget Package Implementation Types
 

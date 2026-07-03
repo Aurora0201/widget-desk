@@ -158,7 +158,7 @@ Support local Web Widget packages with manifests, validated permissions, local a
 ## Acceptance criteria
 
 - [x] legacy `widgets/*/widget.json` manifests are discovered and validated.
-- [ ] migrate Web Widget package discovery to `packages/*/package.json`, `packages/*/widgets/*.json`, and `packages/*/web/**`.
+- [x] migrate Web Widget package discovery to `packages/*/package.json`, `packages/*/widgets/*.json`, and `packages/*/web/**` for package manifest-driven widgets. Legacy `widgets/*/widget.json` remains as a compatibility fallback.
 - [x] Local web assets load without arbitrary external navigation.
 - [x] Web widgets can request allowed data through the SDK.
 - [x] Denied data or action requests return structured errors.
@@ -243,15 +243,15 @@ This issue should clarify the relationship between packages and themes: themes a
 
 ## Acceptance criteria
 
-- [ ] Add a `PackageCatalog` or equivalent model exposed by PluginHost/AppHost.
-- [ ] Register a built-in `WidgetDesk Core` package with display name `System Widgets`.
-- [ ] Built-in widgets resolve package id, package display name, and group from package metadata, not Manager hardcoded switches.
-- [ ] Built-in themes belong to `WidgetDesk Core`.
-- [ ] Theme metadata includes package id and optional widget variants, not global/package/widget scope.
-- [ ] Manager Widget Library groups widgets by package and package group from PackageCatalog.
-- [ ] Manager Desktop Widgets show the widget's source package from PackageCatalog.
-- [ ] Manager Themes page groups themes by package.
-- [ ] Existing smoke commands still pass.
+- [x] Add a `PackageCatalog` or equivalent model exposed by PluginHost/AppHost.
+- [x] Register a built-in `WidgetDesk Core` package with display name `System Widgets`.
+- [x] Built-in widgets resolve package id, package display name, and group from package metadata, not Manager hardcoded switches.
+- [x] Built-in themes belong to `WidgetDesk Core`.
+- [x] Theme metadata includes package id and optional widget variants, not global/package/widget scope.
+- [x] Manager Widget Library groups widgets by package and package group from PackageCatalog.
+- [x] Manager Desktop Widgets show the widget's source package from PackageCatalog.
+- [x] Manager Themes page groups themes by package.
+- [x] Existing smoke commands still pass.
 - [ ] Add tests for package catalog registration, widget grouping, and package theme metadata.
 
 ## Suggested implementation notes
@@ -367,10 +367,10 @@ ManagerState
 - [ ] Do not add named layout profiles or complex layout scheme management.
 - [ ] Update ManagerBridge state with `packageTree`, `runningWidgets`, and `desktopLayout`.
 - [ ] Add or update ManagerBridge commands for `manager.addWidget`, `manager.switchSizePreset`, `manager.updatePlacement`, `manager.setWidgetLocked`, `manager.setAllWidgetsLocked`, `manager.resetDesktopPositions`, and `manager.restoreDefaultLayout`.
-- [ ] Add package-owned theme state: package default theme, widget definition default theme, and widget instance theme.
-- [ ] Add `manager.switchInstanceTheme` for changing an existing instance's package theme.
-- [ ] Add `manager.setPackageDefaultTheme` and ensure it affects only future instances.
-- [ ] Ensure `manager.addWidget` accepts an optional `themeId` chosen before adding.
+- [x] Add package-owned theme state: package default theme, widget definition default theme, and widget instance theme.
+- [x] Add `manager.switchInstanceTheme` for changing an existing instance's package theme.
+- [x] Add `manager.setPackageDefaultTheme` and ensure it affects only future instances.
+- [x] Ensure `manager.addWidget` accepts an optional `themeId` chosen before adding.
 - [ ] Keep Manager UI light/dark mode separate from desktop widget package themes.
 - [ ] Keep raw bounds visible only in Developer diagnostics.
 - [ ] Existing smoke commands and tests still pass.
@@ -398,10 +398,10 @@ Do not build a Rainmeter-style universal drawing DSL for MVP. Do not compile C# 
 
 ## Acceptance criteria
 
-- [ ] Widget manifests include `renderer` and `implementationRef`.
-- [ ] Supported renderer values are `native` and `webview2`.
-- [ ] Built-in widgets use package manifests plus built-in native implementation references.
-- [ ] Web widgets use `implementationRef` paths under `packages/<id>/web/**`.
+- [x] Widget manifests include `renderer` and `implementationRef`.
+- [x] Supported renderer values are `native` and `webview2`.
+- [x] Built-in widgets use package manifests plus built-in native implementation references.
+- [x] Web widgets use `implementationRef` paths under `packages/<id>/web/**`.
 - [ ] Native public packages are documented as compiled `native/*.dll` assemblies built against a future WidgetDesk SDK.
 - [ ] Manager shows implementation type only in advanced or developer details.
 - [ ] Existing built-in widgets and WebView2 widgets still run.

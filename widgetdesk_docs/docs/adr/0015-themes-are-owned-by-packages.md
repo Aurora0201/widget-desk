@@ -13,3 +13,7 @@ WidgetDesk themes are package-owned assets, not global skins. The Manager may sh
 - Package details can set the package default theme.
 - Package default theme affects future instances only; existing instances keep their selected theme.
 - Manager UI light/dark mode is a separate Manager UI theme and must not change desktop widget package themes.
+
+## Current Implementation
+
+As of commit `54733e2`, package default themes are stored per package in `AppSettings.PackageDefaultThemes` and serialized under `[package_defaults]` in `app.toml`. `manager.setPackageDefaultTheme` validates that the selected theme belongs to the package and affects future instances. Existing instances keep their explicit `ThemeId`.

@@ -593,6 +593,8 @@ This means:
 - widget-specific appearances are variants inside the package theme, not independent global themes
 - ThemeEngine may still resolve shared token names, but the product model stays package-owned
 
+Current implementation note: package default theme choices are stored in `AppSettings.PackageDefaultThemes` and serialized to `app.toml` under `[package_defaults]`. They are not stored in the global `theme.current` value and they do not rewrite existing instance `ThemeId` values.
+
 The Themes page should not flatten all themes into one undifferentiated list. It should group themes by owning package so users understand which widgets will change.
 
 Examples:

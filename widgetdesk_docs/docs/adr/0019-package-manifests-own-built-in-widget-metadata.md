@@ -2,7 +2,7 @@
 
 The five built-in system widgets must be represented as a protected local package, not only as C# `RegisterWidget` calls.
 
-Current implementation note: `PluginHost.RegisterBuiltIns` still hardcodes `core.clock`, `core.performance`, `core.launcher`, `core.weather`, and `core.calendar`. This is now a compatibility layer, not the target source of truth.
+Current implementation note: as of commit `54733e2`, `src/WidgetDesk.App/defaults/packages/widgetdesk-core/` is the built-in package source of truth. `PluginHost.RegisterBuiltIns` loads `PackageCatalog` and registers package manifest definitions when `widgetdesk-core` is present. The older C# hardcoded widget definitions remain only as a compatibility fallback.
 
 Decision:
 
@@ -28,8 +28,9 @@ Target local shape:
       themes/
         macos-glass.json
         minimal-solid.json
-      assets/
-        previews/
+      web/
+        weather-card/
+          index.html
 ```
 
 Consequences:

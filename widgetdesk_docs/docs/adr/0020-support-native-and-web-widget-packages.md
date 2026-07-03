@@ -116,3 +116,7 @@ Web widgets use WebBridge for DataHub reads and ActionService calls. They must n
 - WidgetDesk avoids building a separate generic drawing DSL in MVP.
 - Package import and marketplace behavior remain separate product problems.
 - The Manager should show implementation type as an advanced detail, not as the primary user concept.
+
+## Current Implementation
+
+As of commit `54733e2`, built-in widgets are described by `src/WidgetDesk.App/defaults/packages/widgetdesk-core/widgets/*.json`. Native built-ins use package metadata plus trusted built-in C# renderers. The built-in weather widget uses `renderer: "webview2"` with `implementationRef: "web/weather-card/index.html"`, and `ConfigStore.ResolveWebWidgetEntry` resolves package-local `web/**` entries before falling back to legacy web widget manifests.

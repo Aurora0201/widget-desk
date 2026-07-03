@@ -288,6 +288,8 @@ React Running Widgets
 React Widget Packages
   -> manager.setPackageDefaultTheme(packageId, themeId)
   -> ConfigStore validates theme belongs to package
+  -> AppSettings.PackageDefaultThemes[packageId] is updated
+  -> app.toml [package_defaults] is written atomically
   -> package default theme changes for future instances only
   -> existing WidgetInstance.themeId values are not rewritten
 ```
