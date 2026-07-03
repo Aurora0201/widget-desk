@@ -2,6 +2,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Shell;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
@@ -11,6 +12,7 @@ namespace WidgetDesk.App;
 public sealed class ManagerWindow : Window
 {
     private static readonly JsonSerializerOptions BridgeJsonOptions = new(JsonSerializerDefaults.Web);
+    private const int ResizeHitTestInset = 8;
     private readonly ManagerBridge _bridge;
     private readonly WebView2 _webView = new();
 
@@ -38,7 +40,11 @@ public sealed class ManagerWindow : Window
             UseAeroCaptionButtons = false
         });
 
-        SourceInitialized += (_, _) => ApplyNativeCornerPreference();
+        SourceInitialized += (_, _) =>
+        {
+            HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WndProc);
+            ApplyNativeCornerPreference();
+        };
         StateChanged += (_, _) => ApplyNativeCornerPreference();
 
         Loaded += async (_, _) => await InitializeAsync();
@@ -58,6 +64,41 @@ public sealed class ManagerWindow : Window
         NativeMethods.SendMessage(handle, NativeMethods.WM_NCLBUTTONDOWN, (IntPtr)NativeMethods.HTCAPTION, IntPtr.Zero);
     }
 
+    public void ResizeWindow(string edge)
+    {
+        if (WindowState == WindowState.Maximized)
+        {
+            return;
+        }
+
+        var hitTest = edge.ToLowerInvariant() switch
+        {
+            "left" => NativeMethods.HTLEFT,
+            "right" => NativeMethods.HTRIGHT,
+            "top" => NativeMethods.HTTOP,
+            "bottom" => NativeMethods.HTBOTTOM,
+            "top-left" => NativeMethods.HTTOPLEFT,
+            "top-right" => NativeMethods.HTTOPRIGHT,
+            "bottom-left" => NativeMethods.HTBOTTOMLEFT,
+            "bottom-right" => NativeMethods.HTBOTTOMRIGHT,
+            _ => 0
+        };
+        if (hitTest == 0)
+        {
+            return;
+        }
+
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        NativeMethods.ReleaseCapture();
+        NativeMethods.SendMessage(handle, NativeMethods.WM_NCLBUTTONDOWN, (IntPtr)hitTest, IntPtr.Zero);
+    }
+
+
     public void MinimizeWindow() => WindowState = WindowState.Minimized;
 
     public void ToggleMaximizeWindow() =>
@@ -75,6 +116,50 @@ public sealed class ManagerWindow : Window
             ? NativeMethods.DwmWindowCornerPreference.Default
             : NativeMethods.DwmWindowCornerPreference.Round;
         NativeMethods.SetDwmWindowAttribute(handle, NativeMethods.DwmWindowAttribute.WindowCornerPreference, (int)cornerPreference);
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (message != NativeMethods.WM_NCHITTEST || WindowState == WindowState.Maximized)
+        {
+            return IntPtr.Zero;
+        }
+
+        var x = NativeMethods.GetXLParam(lParam);
+        var y = NativeMethods.GetYLParam(lParam);
+        var position = PointFromScreen(new Point(x, y));
+        var width = ActualWidth;
+        var height = ActualHeight;
+        if (width <= 0 || height <= 0)
+        {
+            return IntPtr.Zero;
+        }
+
+        var onLeft = position.X >= 0 && position.X <= ResizeHitTestInset;
+        var onRight = position.X <= width && position.X >= width - ResizeHitTestInset;
+        var onTop = position.Y >= 0 && position.Y <= ResizeHitTestInset;
+        var onBottom = position.Y <= height && position.Y >= height - ResizeHitTestInset;
+
+        var hitTest = (onLeft, onRight, onTop, onBottom) switch
+        {
+            (true, _, true, _) => NativeMethods.HTTOPLEFT,
+            (_, true, true, _) => NativeMethods.HTTOPRIGHT,
+            (true, _, _, true) => NativeMethods.HTBOTTOMLEFT,
+            (_, true, _, true) => NativeMethods.HTBOTTOMRIGHT,
+            (true, _, _, _) => NativeMethods.HTLEFT,
+            (_, true, _, _) => NativeMethods.HTRIGHT,
+            (_, _, true, _) => NativeMethods.HTTOP,
+            (_, _, _, true) => NativeMethods.HTBOTTOM,
+            _ => 0
+        };
+
+        if (hitTest == 0)
+        {
+            return IntPtr.Zero;
+        }
+
+        handled = true;
+        return (IntPtr)hitTest;
     }
 
     private async Task InitializeAsync()
@@ -205,6 +290,9 @@ public sealed class ManagerBridge
                 return BuildState();
             case "manager.dragWindow":
                 _window?.DragWindow();
+                return null;
+            case "manager.resizeWindow":
+                _window?.ResizeWindow(RequireString(parameters, "edge"));
                 return null;
             case "manager.minimizeWindow":
                 _window?.MinimizeWindow();
@@ -625,7 +713,16 @@ public sealed class ManagerBridge
 
 internal static class NativeMethods
 {
+    public const int WM_NCHITTEST = 0x84;
     public const int WM_NCLBUTTONDOWN = 0xA1;
+    public const int HTLEFT = 10;
+    public const int HTRIGHT = 11;
+    public const int HTTOP = 12;
+    public const int HTTOPLEFT = 13;
+    public const int HTTOPRIGHT = 14;
+    public const int HTBOTTOM = 15;
+    public const int HTBOTTOMLEFT = 16;
+    public const int HTBOTTOMRIGHT = 17;
     public const int HTCAPTION = 0x2;
 
     public enum DwmWindowAttribute
@@ -652,4 +749,8 @@ internal static class NativeMethods
     {
         _ = DwmSetWindowAttribute(hwnd, (int)attribute, ref value, sizeof(int));
     }
+
+    public static int GetXLParam(IntPtr lParam) => unchecked((short)((long)lParam & 0xFFFF));
+
+    public static int GetYLParam(IntPtr lParam) => unchecked((short)(((long)lParam >> 16) & 0xFFFF));
 }

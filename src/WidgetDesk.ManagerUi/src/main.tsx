@@ -110,6 +110,7 @@ function App() {
 
   return (
     <main className="manager-shell flex h-screen flex-col overflow-hidden bg-desk-bg text-desk-ink">
+      <ResizeHandles />
       <DragBar />
       <div className="grid w-full flex-1 grid-cols-[236px_minmax(0,1fr)] overflow-hidden">
         <aside className="manager-scroll overflow-y-auto border-r border-desk-line bg-desk-panel px-4 py-5">
@@ -167,6 +168,37 @@ function App() {
         </section>
       </div>
     </main>
+  );
+}
+
+function ResizeHandles() {
+  const handles = [
+    ["top", "manager-resize-edge manager-resize-top"],
+    ["right", "manager-resize-edge manager-resize-right"],
+    ["bottom", "manager-resize-edge manager-resize-bottom"],
+    ["left", "manager-resize-edge manager-resize-left"],
+    ["top-left", "manager-resize-corner manager-resize-top-left"],
+    ["top-right", "manager-resize-corner manager-resize-top-right"],
+    ["bottom-right", "manager-resize-corner manager-resize-bottom-right"],
+    ["bottom-left", "manager-resize-corner manager-resize-bottom-left"]
+  ] as const;
+
+  return (
+    <>
+      {handles.map(([edge, className]) => (
+        <div
+          aria-hidden="true"
+          className={className}
+          key={edge}
+          onMouseDown={(event) => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            event.stopPropagation();
+            void invokeManager("manager.resizeWindow", { edge });
+          }}
+        />
+      ))}
+    </>
   );
 }
 

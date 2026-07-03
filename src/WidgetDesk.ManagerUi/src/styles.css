@@ -170,6 +170,74 @@ textarea {
   box-shadow: inset 0 0 0 1px #dbe3ec;
 }
 
+.manager-resize-edge,
+.manager-resize-corner {
+  position: fixed;
+  z-index: 50;
+  background: transparent;
+}
+
+.manager-resize-top,
+.manager-resize-bottom {
+  right: 10px;
+  left: 10px;
+  height: 8px;
+  cursor: ns-resize;
+}
+
+.manager-resize-top {
+  top: 0;
+}
+
+.manager-resize-bottom {
+  bottom: 0;
+}
+
+.manager-resize-left,
+.manager-resize-right {
+  top: 10px;
+  bottom: 10px;
+  width: 8px;
+  cursor: ew-resize;
+}
+
+.manager-resize-left {
+  left: 0;
+}
+
+.manager-resize-right {
+  right: 0;
+}
+
+.manager-resize-corner {
+  width: 12px;
+  height: 12px;
+}
+
+.manager-resize-top-left {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+.manager-resize-top-right {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+
+.manager-resize-bottom-right {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
+}
+
+.manager-resize-bottom-left {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+}
+
 .manager-scroll {
   scrollbar-width: thin;
   scrollbar-color: #a8b4c3 transparent;
