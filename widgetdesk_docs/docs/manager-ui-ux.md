@@ -153,20 +153,34 @@ Rules:
 - ManagerBridge is separate from WebBridge. WebBridge is for Web Widgets; ManagerBridge is for the trusted first-party Manager UI.
 - This does not turn the whole application into an Electron-style browser shell. Widget windows and desktop behavior remain WPF/Win32-owned.
 
+Frontend stack:
+
+- `React` renders the Manager UI.
+- `Vite` builds the Manager UI as local static assets.
+- `TypeScript` is required for ManagerBridge request and state shapes.
+- `Tailwind CSS v4` is the styling system and is wired through `@tailwindcss/vite`.
+- `lucide-react` is the icon system for navigation, actions, status chips, and tool controls.
+- Prefer Tailwind utility classes in React components. Keep `src/WidgetDesk.ManagerUi/src/styles.css` limited to Tailwind import, theme variables, and minimal global base styles.
+- Do not add a traditional `tailwind.config.js` unless Tailwind v4 project needs outgrow CSS `@theme` tokens.
+
 Recommended frontend project shape:
 
 ```text
 src/WidgetDesk.ManagerUi/
   package.json
   vite.config.ts
+  index.html
   src/
-    App.tsx
+    main.tsx
     bridge.ts
+    styles.css
+    types.ts
     pages/
     components/
+  dist/
 ```
 
-The published React build should be loaded by ManagerWindow through WebView2 from bundled local assets.
+The published React build should be loaded by ManagerWindow through WebView2 from bundled local assets. `dist/` is committed for now so the desktop app can run without requiring a frontend build step first.
 
 ## Recommended Navigation
 

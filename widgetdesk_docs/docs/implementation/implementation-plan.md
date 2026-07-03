@@ -265,6 +265,8 @@ Goal: move Manager page rendering from WPF controls to a React UI hosted in WebV
 Build:
 
 - `src/WidgetDesk.ManagerUi` React + Vite + TypeScript project
+- Tailwind CSS v4 wired through `@tailwindcss/vite`
+- `lucide-react` icons for Manager navigation, actions, states, and controls
 - local bundled React build loaded by `ManagerWindow` through WebView2
 - `ManagerBridge` message protocol for state snapshots and commands
 - React Overview page showing installed packages and package-owned themes
@@ -274,10 +276,23 @@ Acceptance:
 
 - ManagerWindow remains a WPF native window and does not become an Electron-style app shell
 - React UI renders Manager product pages instead of WPF control trees
+- Manager UI styles use Tailwind utility classes with minimal global CSS
+- Manager UI uses lucide icons instead of text-only tool buttons where an icon exists
 - React calls C# through ManagerBridge only
 - package/theme state comes from PackageCatalog and ThemeEngine-facing Manager presentation models
 - existing smoke commands and tests still pass
 - Web Widget WebBridge remains separate from ManagerBridge
+
+Build commands:
+
+```powershell
+cd src\WidgetDesk.ManagerUi
+npm install
+npm run build
+cd ..\..
+dotnet build WidgetDesk.slnx
+dotnet test tests\WidgetDesk.Tests\WidgetDesk.Tests.csproj
+```
 
 ## Later
 

@@ -274,10 +274,14 @@ This is a Manager-only architecture decision. It does not make WebView2 the appl
 
 ## Acceptance criteria
 
-- [ ] Add `src/WidgetDesk.ManagerUi` with React, Vite, and TypeScript.
+- [ ] Add `src/WidgetDesk.ManagerUi` with React, Vite, TypeScript, Tailwind CSS v4, and lucide-react.
+- [ ] Wire Tailwind through `@tailwindcss/vite`.
+- [ ] Use lucide-react icons for Manager navigation, actions, status chips, and controls.
 - [ ] Build React static assets and load them from `ManagerWindow` through WebView2.
 - [ ] Add a `ManagerBridge` protocol for `manager.getState`, `manager.switchPackageTheme`, `manager.reloadLayout`, `manager.openConfigFolder`, `manager.addWidget`, `manager.updateDesktopWidget`, and `manager.removeDesktopWidget`.
 - [ ] React Overview shows installed skin packages first and lists package-owned themes under each package.
+- [ ] Manager UI styles use Tailwind utilities; global CSS remains limited to Tailwind import, theme tokens, and base styles.
+- [ ] Commit or otherwise package `dist/` so the WPF app can load the Manager UI without a frontend dev server.
 - [ ] React UI receives state snapshots from C# and does not directly access local files or runtime objects.
 - [ ] Web Widget `WebBridge` remains separate from Manager `ManagerBridge`.
 - [ ] Existing smoke commands and tests still pass.
@@ -285,6 +289,7 @@ This is a Manager-only architecture decision. It does not make WebView2 the appl
 ## Suggested implementation notes
 
 - Keep the current WebView2 Overview as a tracer bullet until the React project is ready.
+- Prefer Tailwind v4 CSS `@theme` tokens over adding a traditional Tailwind config file.
 - Do not rewrite WidgetRuntime, ConfigStore, ThemeEngine, or PluginHost for this issue.
 - Keep WPF Desktop Widget windows and window behavior unchanged.
 - Use structured bridge errors so React can render user-facing failures.

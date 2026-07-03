@@ -39,7 +39,7 @@ WidgetDesk.App
 
 **ActionService** owns side effects. It executes controlled actions such as opening a launcher item, closing a widget, refreshing a widget, switching a theme, or opening a URL.
 
-**Manager UI Shell** is a WebView2-hosted React application inside a WPF ManagerWindow. React owns the Manager's product UI, page layout, filtering, package/theme browsing, and interaction surfaces. WPF remains the native window host.
+**Manager UI Shell** is a WebView2-hosted React application inside a WPF ManagerWindow. React owns the Manager's product UI, page layout, filtering, package/theme browsing, and interaction surfaces. WPF remains the native window host. The Manager UI is built with Vite, TypeScript, Tailwind CSS v4 through `@tailwindcss/vite`, and `lucide-react` icons.
 
 **ManagerBridge** is the controlled command/state channel between the React Manager UI and C# runtime modules. It exposes typed Manager operations and state snapshots instead of giving JavaScript direct access to runtime objects or local files.
 
