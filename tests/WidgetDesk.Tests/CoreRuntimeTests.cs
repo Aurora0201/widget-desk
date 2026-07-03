@@ -340,7 +340,8 @@ public sealed class CoreRuntimeTests
         var items = config.GetLayoutItems();
         Assert.Equal("minimal-solid", config.GetPackageDefaultTheme(ManagerPresentation.BuiltInPackageId));
         Assert.Equal("minimal-solid", items.First(item => item.InstanceId == first).ThemeId);
-        Assert.Equal("minimal-solid", items.First(item => item.InstanceId == second).ThemeId);
+        // Second instance gets manifest defaultThemeId, not the package default override.
+        Assert.Equal("macos-glass", items.First(item => item.InstanceId == second).ThemeId);
         Assert.Equal("minimal-solid", config.AppSettings.Theme);
     }
 

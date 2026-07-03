@@ -41,7 +41,12 @@ public sealed class PluginHost
                     PackageId = def.PackageId,
                     CategoryId = def.CategoryId,
                     Description = def.Description,
-                    DefaultRenderer = def.DefaultRenderer,
+                    DefaultRenderer = def.Renderer switch
+                    {
+                        "native" => "wpf",
+                        _ => def.Renderer
+                    },
+                    ImplementationRef = def.ImplementationRef,
                     DefaultSize = size != default ? size : new Size(320, 180),
                     DefaultInteractionMode = WidgetInteractionMode.Passive,
                     CanResize = true,
@@ -93,6 +98,7 @@ public sealed class PluginHost
             "core.calendar" => new CalendarRenderer(context),
             _ => new MissingWidgetRenderer(context)
         };
+        RendererRegistry["native"] = RendererRegistry["wpf"];
         RendererRegistry["webview2"] = context => new WebView2WidgetRenderer(context);
 
         // Data providers (unchanged).

@@ -31,7 +31,7 @@ WidgetDesk.App
 
 **WindowManager** owns real WPF widget windows and their desktop behavior: position, size, click-through, edit overlay, lock state, z-order strategy, drag, resize, and destruction.
 
-**RendererRegistry** creates the selected renderer for a widget instance. Initial adapters are WPF and WebView2.
+**RendererRegistry** creates the selected renderer for a widget instance. Supported package implementation types are native and WebView2. Native renderers may be built into WidgetDesk or loaded from trusted compiled package assemblies. Web package renderers are local WebView2 entries resolved through `implementationRef`.
 
 **DataHub** owns read data. It validates data keys, merges subscriptions, starts providers only when needed, caches snapshots, controls refresh, and broadcasts updates.
 
@@ -98,7 +98,8 @@ WidgetDefinition
   categoryId
   displayName
   description
-  defaultRenderer
+  renderer: native | webview2
+  implementationRef
   defaultSizePresetId
   defaultThemeId
   sizePresets[]
@@ -143,7 +144,8 @@ Rules:
 - `WidgetPackage`, `WidgetCategory`, `WidgetDefinition`, `SizePreset`, package themes, package default theme, data providers, and actions are package-owned author data.
 - `WidgetInstance.selectedSizePresetId`, `WidgetInstance.themeId`, `WidgetInstance.placement`, `enabled`, `locked`, and `settingsRef` are user state.
 - The five built-in system widgets are package-owned author data. The current C# `PluginHost.RegisterBuiltIns` registration is a compatibility layer, not the desired source of truth.
-- C# can still own trusted implementations such as WPF renderers, data providers, and action handlers. It should not be the only place that defines package identity, categories, user-facing widget names, size presets, or package themes.
+- C# can still own trusted implementations such as built-in native renderers, data providers, and action handlers. It should not be the only place that defines package identity, categories, user-facing widget names, size presets, or package themes.
+- Widget implementations are either native package implementations (`native/*.dll` or built-in native references) or local WebView2 assets. WidgetDesk does not treat package manifests as a universal drawing DSL.
 - `WidgetInstance.themeId` must reference a Package Theme from the same Widget Package as its Widget Definition.
 - `WidgetDefinition.defaultThemeId` can override the package default theme for that widget type.
 - `WidgetPackage.defaultThemeId` affects only future instances created after the default changes.

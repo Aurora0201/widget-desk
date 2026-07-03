@@ -755,7 +755,12 @@ public sealed class ConfigStore : IDisposable
 
         if (string.IsNullOrWhiteSpace(renderer))
         {
-            renderer = manifest?.DefaultRenderer ?? GetDefaultRenderer(widgetType);
+            renderer = manifest?.Renderer switch
+            {
+                "native" => "wpf",
+                not null => manifest.Renderer,
+                null => GetDefaultRenderer(widgetType)
+            };
         }
 
         var bounds = GetDefaultBounds(widgetType);

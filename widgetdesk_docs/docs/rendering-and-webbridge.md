@@ -150,14 +150,15 @@ packages/
     package.json
     widgets/
       weather.json
-    dist/
-      index.html
-      assets/
-        widget.js
-        style.css
+    web/
+      weather-card/
+        index.html
+        assets/
+          widget.js
+          style.css
 ```
 
-The manifest declares ID, renderer, entry, default size, data keys, and permissions.
+The widget manifest declares ID, `renderer: "webview2"`, `implementationRef`, default size preset, data keys, and permissions. Web widget implementation lives in local web assets; the manifest is not a UI drawing DSL.
 
 ## WebView2 Rules
 

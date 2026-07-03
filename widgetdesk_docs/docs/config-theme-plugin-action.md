@@ -119,7 +119,8 @@ packages/
   "categoryId": "time-date",
   "displayName": "Clock",
   "description": "Desktop time and date widget.",
-  "defaultRenderer": "wpf",
+  "renderer": "native",
+  "implementationRef": "builtin:WidgetDesk.ClockRenderer",
   "defaultSizePresetId": "medium",
   "defaultThemeId": "macos-glass",
   "sizePresets": [
@@ -149,6 +150,8 @@ Rules:
 - Every widget definition has at least one size preset.
 - `defaultSizePresetId` must point to one of `sizePresets`.
 - `defaultThemeId`, when present, must point to a theme owned by the same package as the widget definition.
+- `renderer` must be `native` or `webview2` for supported package implementations.
+- `implementationRef` resolves to either a built-in/native renderer type or a local web entry point.
 - The Manager displays size presets as author choices.
 - The runtime derives actual window dimensions from the selected preset.
 
@@ -342,9 +345,42 @@ Plugin registers package metadata
 
 Do not make the React Manager infer package trees from display names or widget groups.
 
-## Web Widget Packages
+## Widget Package Implementation Types
 
-Web Widget packages are the earliest external extension shape:
+WidgetDesk supports two package implementation types for extension work: Native Widget Packages and Web Widget Packages. The package manifest is metadata and wiring; it is not a full drawing DSL.
+
+### Native Widget Packages
+
+Native packages ship compiled .NET assemblies or reference built-in trusted renderers.
+
+```text
+packages/
+  system-monitor-pro/
+    package.json
+    widgets/
+      cpu-monitor.json
+    themes/
+      default.json
+    native/
+      SystemMonitorPro.dll
+```
+
+Native widget manifests use `renderer: "native"` and an implementation reference:
+
+```json
+{
+  "widgetType": "system-monitor-pro.cpu",
+  "packageId": "system-monitor-pro",
+  "renderer": "native",
+  "implementationRef": "native:SystemMonitorPro.CpuMonitorWidget"
+}
+```
+
+Do not compile C# source files from package folders on the user's machine. Native packages should be built with a WidgetDesk SDK and distributed as compiled assemblies. Public third-party native loading is trusted-code behavior and must wait for versioning, diagnostics, and signing policy.
+
+### Web Widget Packages
+
+Web packages ship local WebView2 assets:
 
 ```text
 packages/
@@ -352,26 +388,39 @@ packages/
     package.json
     widgets/
       weather.json
-    widget.json
-    dist/
-      index.html
-      widget.js
-      style.css
+    web/
+      weather-card/
+        index.html
+        widget.js
+        style.css
+```
+
+Web widget manifests use `renderer: "webview2"` and a local web entry:
+
+```json
+{
+  "widgetType": "nice-weather.card",
+  "packageId": "nice-weather",
+  "renderer": "webview2",
+  "implementationRef": "web/weather-card/index.html"
+}
 ```
 
 They use WebBridge for data and actions.
 
-## .NET Plugin Strategy
+## Native Plugin Strategy
 
-Same-process .NET plugins are trusted code, not a security sandbox.
+Native packages are trusted code, not a security sandbox.
 
 Suggested progression:
 
-- `v0.1`: built-in plugin model only
-- `v0.2`: Web Widget packages
-- `v0.3`: provider and action extension points
-- `v0.5`: trusted .NET plugin experiment
-- `v1.0+`: consider out-of-process isolation
+- `v0.1`: built-in native package model through package manifests
+- `v0.2`: Web Widget packages using WebBridge
+- `v0.3`: stable WidgetDesk SDK interfaces for native renderer/provider/action modules
+- `v0.5`: trusted native package loading from `native/*.dll`
+- `v1.0+`: package signing, compatibility policy, and possible out-of-process isolation
+
+There is no MVP requirement to build a marketplace, sandbox, or runtime source-code compiler.
 
 ## ActionService
 

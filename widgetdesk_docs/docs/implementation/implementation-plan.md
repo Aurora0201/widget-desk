@@ -155,11 +155,15 @@ Acceptance:
 
 ## Stage 7: Web Widget Packages
 
-Goal: allow local web widget packages without native plugin loading.
+Goal: allow local Web Widget Packages using package manifests and WebView2 assets.
+
+This is the Web side of the extension model. Native Widget Packages are tracked separately so WebView2 does not become the only extensibility path.
 
 Build:
 
-- `widgets/*/widget.json`
+- `packages/*/package.json`
+- `packages/*/widgets/*.json`
+- `packages/*/web/**`
 - manifest validation
 - local asset loading
 - initial JS SDK
@@ -294,16 +298,6 @@ dotnet build WidgetDesk.slnx
 dotnet test tests\WidgetDesk.Tests\WidgetDesk.Tests.csproj
 ```
 
-## Later
-
-- Provider and Action extension points
-- trusted .NET plugin experiment
-- WorkerW / Progman desktop-layer experiment
-- advanced partial click-through
-- multi-monitor behavior based on anchor + offset placement
-- advanced named layout profiles only if the product need becomes real later
-- theme editor
-
 ## Stage 13: Size Presets, Package Tree, And Lightweight Layout
 
 Goal: align Manager and runtime models with package-tree browsing, author-defined size presets, anchor + offset placement, and lightweight desktop layout actions.
@@ -318,8 +312,8 @@ Build:
 - migration from existing absolute bounds to anchor + offset plus selected preset
 - Widget Library React page using package tree + Widget Definition details
 - Running Widgets React page for active instance management
-- Desktop Layout React page for lock, restore default, reset positions, and reload diagnostics
-- ManagerBridge methods for adding widgets, selecting size preset, updating placement, and layout actions
+- Desktop Layout React page for restore default, reset positions, auto-save visibility, and reload diagnostics
+- ManagerBridge methods for adding widgets, selecting size preset, updating placement, instance lock actions, and layout actions
 
 Acceptance:
 
@@ -333,3 +327,35 @@ Acceptance:
 - Running Widgets manages concrete instances
 - Desktop Layout contains only lightweight layout-level actions
 - Developer diagnostics may show raw bounds, but normal Manager pages do not depend on them
+
+## Stage 14: Native And Web Package Implementation Model
+
+Goal: align runtime extensibility around the two supported implementation paths: Native Widget Packages and Web Widget Packages. Do not introduce a Rainmeter-style universal drawing DSL.
+
+Build:
+
+- `renderer` field supports `native` and `webview2`.
+- `implementationRef` links a widget definition to either a native implementation or a local web entry.
+- built-in widgets use package manifests plus built-in native implementation references.
+- Web widgets use local `web/**` assets through WebBridge.
+- Native public packages are planned as compiled `native/*.dll` assemblies built against a WidgetDesk SDK, not C# source compiled at runtime.
+
+Acceptance:
+
+- package manifests are product metadata and implementation wiring, not full UI drawing instructions.
+- Manager can show implementation type as an advanced detail.
+- existing built-in widgets continue running through trusted native renderers.
+- Web widgets continue using WebBridge for data and actions.
+- docs clearly state that public third-party native loading is trusted-code work and remains separate from marketplace/sandbox concerns.
+
+## Later
+
+- Provider and Action extension points
+- Native Widget Package SDK
+- trusted native package loading from `native/*.dll`
+- package signing and compatibility policy
+- WorkerW / Progman desktop-layer experiment
+- advanced partial click-through
+- multi-monitor behavior based on anchor + offset placement
+- advanced named layout profiles only if the product need becomes real later
+- theme editor

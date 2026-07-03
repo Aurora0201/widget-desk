@@ -521,6 +521,7 @@ public sealed class ManagerBridge
                 card.GroupName,
                 card.Description,
                 card.DefaultRenderer,
+                card.ImplementationRef,
                 card.RecommendedSize,
                 card.DefaultSizePresetId,
                 card.SizePresets,

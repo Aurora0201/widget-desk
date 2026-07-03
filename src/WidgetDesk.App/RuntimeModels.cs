@@ -41,6 +41,7 @@ public sealed class WidgetDefinition
     public string CategoryId { get; init; } = "";
     public string Description { get; init; } = "";
     public required string DefaultRenderer { get; init; }
+    public string ImplementationRef { get; init; } = "";
     public WpfSize DefaultSize { get; init; }
     public WidgetInteractionMode DefaultInteractionMode { get; init; }
     public bool CanResize { get; init; }
@@ -80,7 +81,8 @@ public sealed class WidgetDefinitionManifest
     public string CategoryId { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public string Description { get; set; } = "";
-    public string DefaultRenderer { get; set; } = "wpf";
+    public string Renderer { get; set; } = "native";
+    public string ImplementationRef { get; set; } = "";
     public string DefaultSizePresetId { get; set; } = "";
     public string DefaultThemeId { get; set; } = "";
     public List<WidgetSizePresetManifest> SizePresets { get; set; } = [];

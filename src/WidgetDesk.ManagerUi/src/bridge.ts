@@ -131,15 +131,15 @@ function previewState() {
             categoryId: "time-date",
             categoryName: "Time And Date",
             widgets: [
-              { widgetType: "core.clock", name: "Clock", description: "Show the current time on the desktop.", defaultSizePresetId: "medium", defaultThemeId: "macos-glass", sizePresets, availableThemes: packageThemes, interactionLabel: "Click-through", permissions: ["data.time.read"] },
-              { widgetType: "core.calendar", name: "Calendar", description: "Show the current month calendar.", defaultSizePresetId: "medium", defaultThemeId: "macos-glass", sizePresets, availableThemes: packageThemes, interactionLabel: "Clickable", permissions: [] }
+              { widgetType: "core.clock", name: "Clock", description: "Show the current time on the desktop.", defaultRenderer: "native", implementationRef: "builtin:WidgetDesk.ClockRenderer", defaultSizePresetId: "medium", defaultThemeId: "macos-glass", sizePresets, availableThemes: packageThemes, interactionLabel: "Click-through", permissions: ["data.time.read"] },
+              { widgetType: "core.calendar", name: "Calendar", description: "Show the current month calendar.", defaultRenderer: "native", implementationRef: "builtin:WidgetDesk.CalendarRenderer", defaultSizePresetId: "medium", defaultThemeId: "macos-glass", sizePresets, availableThemes: packageThemes, interactionLabel: "Clickable", permissions: [] }
             ]
           },
           {
             categoryId: "system-status",
             categoryName: "System Status",
             widgets: [
-              { widgetType: "core.performance", name: "Performance", description: "Show lightweight system status.", defaultSizePresetId: "medium", defaultThemeId: "macos-glass", sizePresets, availableThemes: packageThemes, interactionLabel: "Click-through", permissions: ["data.performance.read"] }
+              { widgetType: "core.performance", name: "Performance", description: "Show lightweight system status.", defaultRenderer: "native", implementationRef: "builtin:WidgetDesk.PerformanceRenderer", defaultSizePresetId: "medium", defaultThemeId: "macos-glass", sizePresets, availableThemes: packageThemes, interactionLabel: "Click-through", permissions: ["data.performance.read"] }
             ]
           }
         ]

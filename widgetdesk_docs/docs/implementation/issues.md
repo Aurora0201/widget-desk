@@ -157,7 +157,8 @@ Support local Web Widget packages with manifests, validated permissions, local a
 
 ## Acceptance criteria
 
-- [x] `widgets/*/widget.json` manifests are discovered and validated.
+- [x] legacy `widgets/*/widget.json` manifests are discovered and validated.
+- [ ] migrate Web Widget package discovery to `packages/*/package.json`, `packages/*/widgets/*.json`, and `packages/*/web/**`.
 - [x] Local web assets load without arbitrary external navigation.
 - [x] Web widgets can request allowed data through the SDK.
 - [x] Denied data or action requests return structured errors.
@@ -312,7 +313,8 @@ WidgetDefinition
   packageId
   categoryId
   displayName
-  defaultRenderer
+  renderer
+  implementationRef
   defaultSizePresetId
   sizePresets[]
 ```
@@ -385,3 +387,32 @@ ManagerState
 ## Blocked by
 
 Issue 13.
+
+## 15. Align Package Implementations Around Native And Web Packages
+
+## What to build
+
+Make WidgetDesk's package implementation model explicit: widget manifests describe metadata and implementation entry points, while actual UI implementation is either a native compiled .NET implementation or local WebView2 assets.
+
+Do not build a Rainmeter-style universal drawing DSL for MVP. Do not compile C# source files from package folders at runtime.
+
+## Acceptance criteria
+
+- [ ] Widget manifests include `renderer` and `implementationRef`.
+- [ ] Supported renderer values are `native` and `webview2`.
+- [ ] Built-in widgets use package manifests plus built-in native implementation references.
+- [ ] Web widgets use `implementationRef` paths under `packages/<id>/web/**`.
+- [ ] Native public packages are documented as compiled `native/*.dll` assemblies built against a future WidgetDesk SDK.
+- [ ] Manager shows implementation type only in advanced or developer details.
+- [ ] Existing built-in widgets and WebView2 widgets still run.
+- [ ] Existing smoke commands and tests still pass.
+
+## Suggested implementation notes
+
+- Keep public native package loading out of this issue unless the SDK boundary is already stable.
+- Treat `native/*.dll` as trusted code, not a sandbox.
+- Use ADR 0020 as the source of truth for the extension model.
+
+## Blocked by
+
+Issue 14.

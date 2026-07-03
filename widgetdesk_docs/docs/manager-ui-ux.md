@@ -117,7 +117,7 @@ Widget cards should show:
 - permission needs
 - add action
 
-Advanced details can show `widgetType`, default renderer, required data keys, permissions, settings schema, and raw manifest data.
+Advanced details can show `widgetType`, renderer, implementation reference, required data keys, permissions, settings schema, and raw manifest data.
 
 **Desktop Widget**:
 A concrete `WidgetInstance` already placed on the desktop. Desktop Widgets are what users move, lock, hide, configure, and remove.
@@ -248,6 +248,8 @@ type WidgetDefinitionSummary = {
   previewAssetRef?: string;
   defaultSizePresetId: string;
   defaultThemeId: string;
+  renderer: "native" | "webview2";
+  implementationRef: string;
   sizePresets: SizePresetView[];
   availableThemes: PackageThemeView[];
   requiredDataKeys: string[];
@@ -536,6 +538,8 @@ Widget details should also include a theme selector populated from the selected 
 Widget details should render from `WidgetDefinitionSummary`. It should not require an `instanceId`, `settingsRef`, or runtime bounds.
 
 Renderer choice should be hidden by default. For example, Weather can use WebView2 internally while the library simply presents it as Weather.
+
+Widget manifests connect user-facing metadata to implementation entry points. They are not a full drawing DSL. Native widgets are implemented by built-in or package-provided .NET code; Web widgets are implemented by local WebView2 assets.
 
 ## Desktop Layout Page
 

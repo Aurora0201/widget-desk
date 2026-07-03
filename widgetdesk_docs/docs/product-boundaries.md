@@ -6,6 +6,8 @@ WidgetDesk is a Windows desktop widget runtime, not a traditional desktop app, n
 
 WidgetDesk should feel like a native Windows answer to macOS/iOS-style widgets while keeping the free placement and customization spirit of Rainmeter.
 
+WidgetDesk borrows Rainmeter's package-oriented customization spirit, not its exact implementation model. The MVP does not build a universal Measure/Meter-style drawing DSL. Extensible widgets should be implemented as either Native Widget Packages or Web Widget Packages.
+
 The core product promise is:
 
 ```text
@@ -38,6 +40,7 @@ It does not optimize for enterprise collaboration, cloud sync, accounts, marketp
 - drag, lock, click-through, and layout persistence
 - WPF renderer for clock and performance-monitor style widgets
 - WebView2 renderer for at least one local web widget
+- package manifests that describe native and web widget entry points
 - DataHub subscription path with time, mock performance, and mock weather data
 - ThemeEngine path that reaches WPF resources and Web CSS variables
 - ConfigStore path for `app.toml`, `layout.json`, and `widgets/*.json`
@@ -49,6 +52,8 @@ It does not optimize for enterprise collaboration, cloud sync, accounts, marketp
 
 - plugin marketplace
 - third-party .NET plugin sandbox
+- Rainmeter-style universal drawing DSL
+- runtime compilation of package C# source files
 - full multi-monitor layout system
 - named layout profile management
 - arbitrary per-instance width and height editing
@@ -72,6 +77,9 @@ WPF and Win32 interop own window behavior. WebView2 is a renderer, not the appli
 
 **Close the runtime loop before expanding the ecosystem**:
 The first milestone proves a stable multi-window runtime. Plugin SDKs, marketplaces, and advanced sandboxing come later.
+
+**Native and Web packages are the extension paths**:
+Native packages provide compiled .NET implementations for high-performance and system-integrated widgets. Web packages provide local WebView2 assets for rich visual interfaces. Package manifests describe metadata, permissions, themes, size presets, and implementation entry points; they are not expected to describe every pixel of the widget UI.
 
 **Productize the Manager before adding ecosystem scope**:
 The Manager should first become a clear control center for built-in packages, the Widget Library, Running Widgets, lightweight Desktop Layout actions, themes, settings, and developer diagnostics. Package import, marketplace behavior, and public plugin management come later.

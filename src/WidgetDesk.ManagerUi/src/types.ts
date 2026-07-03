@@ -38,6 +38,8 @@ export type WidgetDefinitionSummary = {
   widgetType: string;
   name: string;
   description: string;
+  defaultRenderer: string;
+  implementationRef: string;
   defaultSizePresetId: string;
   defaultThemeId: string;
   sizePresets: SizePreset[];
@@ -121,6 +123,7 @@ export type WidgetCard = {
   groupName: string;
   description: string;
   defaultRenderer: string;
+  implementationRef: string;
   recommendedSize: string;
   defaultSizePresetId: string;
   sizePresets: SizePreset[];

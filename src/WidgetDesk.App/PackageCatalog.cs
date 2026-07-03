@@ -108,6 +108,20 @@ public sealed class PackageCatalog
                         continue;
                     }
 
+                    // Validate renderer is a known type
+                    if (def.Renderer is not ("native" or "webview2"))
+                    {
+                        errors.Add($"Widget '{def.WidgetType}' renderer '{def.Renderer}' is not valid. Must be 'native' or 'webview2'.");
+                        continue;
+                    }
+
+                    // Validate implementationRef is not empty
+                    if (string.IsNullOrWhiteSpace(def.ImplementationRef))
+                    {
+                        errors.Add($"Widget '{def.WidgetType}' has empty implementationRef.");
+                        continue;
+                    }
+
                     widgetDefinitions[def.WidgetType] = def;
                 }
             }
