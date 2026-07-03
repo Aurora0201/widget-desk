@@ -43,6 +43,140 @@ WidgetDesk.App
 
 **ManagerBridge** is the controlled command/state channel between the React Manager UI and C# runtime modules. It exposes typed Manager operations and state snapshots instead of giving JavaScript direct access to runtime objects or local files.
 
+## Canonical Runtime Data Model
+
+The runtime model separates package author intent, user-created instances, and desktop placement. Do not collapse these concepts into one `bounds` record.
+
+```text
+WidgetPackage
+  id
+  displayName
+  author
+  version
+  categories[]
+  widgetDefinitionIds[]
+  themeIds[]
+  assetRefs[]
+  dataProviderIds[]
+  actionIds[]
+```
+
+```text
+WidgetCategory
+  id
+  packageId
+  displayName
+  sortOrder
+```
+
+```text
+WidgetDefinition
+  widgetType
+  packageId
+  categoryId
+  displayName
+  description
+  defaultRenderer
+  defaultSizePresetId
+  sizePresets[]
+  requiredDataKeys[]
+  permissions[]
+  settingsSchema
+  previewAssetRef
+```
+
+```text
+SizePreset
+  id
+  displayName
+  width
+  height
+  description
+```
+
+```text
+WidgetInstance
+  instanceId
+  widgetType
+  renderer
+  enabled
+  locked
+  interactionMode
+  selectedSizePresetId
+  placement
+  settingsRef
+```
+
+```text
+Placement
+  anchor: TopLeft | TopRight | BottomLeft | BottomRight | Center
+  offsetX
+  offsetY
+```
+
+Rules:
+
+- `WidgetPackage`, `WidgetCategory`, `WidgetDefinition`, `SizePreset`, package themes, data providers, and actions are package-owned author data.
+- `WidgetInstance.selectedSizePresetId`, `WidgetInstance.placement`, `enabled`, `locked`, and `settingsRef` are user state.
+- Runtime window `Rect` is derived from `WidgetDefinition.sizePresets[selectedSizePresetId]` plus `Placement` and the current work area.
+- Raw absolute bounds may exist as a transient windowing value and Developer diagnostic, but not as the product persistence model.
+- The Manager's normal UI must not expose free width and height entry.
+
+## Product Presentation Data Model
+
+The Manager should receive product-shaped state, not raw runtime objects.
+
+```text
+ManagerState
+  overview
+  packageTree[]
+  runningWidgets[]
+  desktopLayout
+  packageThemes[]
+  developer
+```
+
+```text
+PackageTreeNode
+  packageId
+  packageName
+  categories[]
+```
+
+```text
+CategoryNode
+  categoryId
+  categoryName
+  widgets[]
+```
+
+```text
+WidgetDefinitionSummary
+  widgetType
+  displayName
+  description
+  previewAssetRef
+  sizePresets[]
+  requiredDataKeys[]
+  permissions[]
+```
+
+```text
+RunningWidgetRow
+  instanceId
+  displayName
+  packageName
+  categoryName
+  enabled
+  locked
+  interactionLabel
+  selectedSizePreset
+  placement
+  runtimeHealth
+```
+
+`PackageTreeNode` is used by the Widget Library. `RunningWidgetRow` is used by Running Widgets. Desktop Layout receives only layout-level state such as edit lock, auto-save status, and last reset/default-restore result.
+
 ## Dependency Direction
 
 ```text
@@ -75,6 +209,65 @@ AppHost starts
   -> WindowManager creates WidgetWindow instances
   -> Widget windows show and subscribe to data
 ```
+
+## Widget Add And Placement Flow
+
+```text
+React Widget Library
+  -> user selects package/category/widget definition
+  -> ManagerBridge manager.addWidget(widgetType, optional sizePresetId)
+  -> AppHost validates WidgetDefinition and SizePreset
+  -> ConfigStore creates WidgetInstance user state
+  -> default Placement is assigned
+  -> WidgetRuntime creates or reloads the instance
+  -> WindowManager derives Rect from Placement + SizePreset
+  -> RendererRegistry creates renderer
+```
+
+Widget Library clicks change the selected `WidgetDefinitionSummary` only. They must not open or mutate an existing `WidgetInstance`.
+
+## Running Instance Update Flow
+
+```text
+React Running Widgets
+  -> manager.switchSizePreset(instanceId, sizePresetId)
+  -> ConfigStore updates selectedSizePresetId
+  -> WidgetRuntime computes semantic diff
+  -> WindowManager applies new derived Rect
+  -> ConfigStore debounced atomic write
+```
+
+```text
+WidgetWindow moved in edit mode
+  -> WindowManager calculates Placement from current Rect and work area
+  -> ConfigStore updates WidgetInstance.placement
+  -> ConfigStore debounced atomic write
+  -> ManagerBridge next state exposes anchor + offset
+```
+
+Size changes are preset switches. Position changes are placement updates. Normal user flows should not write arbitrary width and height.
+
+## ManagerBridge Command Surface
+
+ManagerBridge should expose commands that match product tasks:
+
+```text
+manager.getState
+manager.addWidget
+manager.setWidgetEnabled
+manager.removeDesktopWidget
+manager.switchSizePreset
+manager.updatePlacement
+manager.setLayoutLocked
+manager.resetDesktopPositions
+manager.restoreDefaultLayout
+manager.reloadLayout
+manager.openConfigFolder
+manager.switchPackageTheme
+manager.updateWidgetSettings
+```
+
+`manager.updateDesktopWidget` may remain temporarily for compatibility, but new UI should call task-specific commands. If it accepts raw bounds, that path belongs in Developer diagnostics only.
 
 ## Recommended Solution Shape
 

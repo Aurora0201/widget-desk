@@ -304,22 +304,68 @@ Issue 12.
 
 Update the runtime and Manager to follow the latest product decisions: widgets use author-provided size presets instead of arbitrary width and height, placement persists as anchor + offset, Widget Library uses a package tree plus Widget Definition details, Running Widgets manages instances, and Desktop Layout only handles lightweight layout-level actions.
 
+The implementation should treat the following fields as the target contract:
+
+```text
+WidgetDefinition
+  widgetType
+  packageId
+  categoryId
+  displayName
+  defaultRenderer
+  defaultSizePresetId
+  sizePresets[]
+```
+
+```text
+LayoutWidgetItem / WidgetInstance
+  instanceId
+  widgetType
+  renderer
+  enabled
+  locked
+  interactionMode
+  selectedSizePresetId
+  placement
+  settingsRef
+```
+
+```text
+Placement
+  anchor
+  offsetX
+  offsetY
+```
+
+Normal Manager state should expose:
+
+```text
+ManagerState
+  packageTree[]
+  runningWidgets[]
+  desktopLayout
+```
+
 ## Acceptance criteria
 
 - [ ] Extend `WidgetDefinition` with author-defined size presets.
 - [ ] Ensure every widget has at least one size preset.
+- [ ] Add `defaultSizePresetId` and validate that it references an existing preset.
 - [ ] Store selected size preset on each Widget Instance or layout item.
 - [ ] Remove free width and height editing from normal Manager UI.
 - [ ] Allow users to switch size preset in Running Widgets instance configuration.
 - [ ] Store placement as anchor + offset for each instance.
 - [ ] Migrate or derive anchor + offset from existing absolute bounds.
+- [ ] Runtime derives actual window bounds from selected size preset plus placement.
 - [ ] Continue automatic layout save after user placement.
 - [ ] Add Widget Library package tree: package -> optional category/group -> widget definition.
 - [ ] Clicking a library widget shows Widget Definition details, not running instance configuration.
 - [ ] Add or rename Running Widgets page for concrete instance management.
 - [ ] Add Desktop Layout page for lock/unlock, restore defaults, reset positions, and optional reload diagnostics.
 - [ ] Do not add named layout profiles or complex layout scheme management.
-- [ ] Update ManagerBridge state and commands for package tree, definition details, size preset switching, placement, and layout actions.
+- [ ] Update ManagerBridge state with `packageTree`, `runningWidgets`, and `desktopLayout`.
+- [ ] Add or update ManagerBridge commands for `manager.addWidget`, `manager.switchSizePreset`, `manager.updatePlacement`, `manager.setLayoutLocked`, `manager.resetDesktopPositions`, and `manager.restoreDefaultLayout`.
+- [ ] Keep raw bounds visible only in Developer diagnostics.
 - [ ] Existing smoke commands and tests still pass.
 
 ## Suggested implementation notes
@@ -328,6 +374,8 @@ Update the runtime and Manager to follow the latest product decisions: widgets u
 - Keep renderer choice hidden from normal add flows.
 - Treat size presets as part of package author intent, similar to Rainmeter skin variants.
 - Add focused presentation-model tests before changing the React UI.
+- Keep `manager.updateDesktopWidget` only as a temporary compatibility or Developer path if it is still needed during migration.
+- Do not let React infer package hierarchy from display strings; use PackageCatalog or a Manager presentation model.
 
 ## Blocked by
 

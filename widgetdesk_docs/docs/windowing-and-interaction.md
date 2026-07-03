@@ -23,9 +23,9 @@ WidgetWindow owns:
 
 - transparent borderless window setup
 - taskbar and Alt+Tab hiding strategy
-- position and size
+- derived position and size
 - edit overlay
-- drag and resize entry points
+- drag entry points
 - click-through state
 - lock state
 - z-order strategy
@@ -56,7 +56,8 @@ Edit mode is layout work:
 
 - all widget windows become non-click-through
 - borders, handles, grid, and selection state appear
-- drag and resize become available where supported
+- drag becomes available where supported
+- size changes remain preset-based through instance configuration
 - context menu exposes delete, copy, lock, settings, and refresh
 - layout changes are saved through ConfigStore
 
@@ -100,6 +101,7 @@ Size rules:
 - every Widget Definition has at least one size preset
 - users switch presets in instance configuration
 - runtime dimensions come from the selected preset
+- WindowManager applies preset dimensions to the WPF window
 - raw width and height remain developer diagnostics, not normal user controls
 - future responsive widgets may interpret presets internally, but the Manager still exposes presets rather than arbitrary dimensions
 
@@ -113,6 +115,44 @@ Placement
 ```
 
 Anchor + offset is the user layout persistence model so placements can adapt across resolution changes. Raw absolute bounds may still exist internally for WPF window movement and diagnostics.
+
+## Placement Resolution
+
+WindowManager resolves runtime bounds from placement and size preset:
+
+```text
+WidgetInstance.selectedSizePresetId
+  -> WidgetDefinition.SizePresets
+  -> width and height
+WidgetInstance.Placement
+  -> current monitor work area
+  -> derived Rect
+  -> WidgetWindow.Left / Top / Width / Height
+```
+
+Anchor behavior:
+
+- `TopLeft`: `left = workArea.Left + offsetX`, `top = workArea.Top + offsetY`
+- `TopRight`: `left = workArea.Right - width - offsetX`, `top = workArea.Top + offsetY`
+- `BottomLeft`: `left = workArea.Left + offsetX`, `top = workArea.Bottom - height - offsetY`
+- `BottomRight`: `left = workArea.Right - width - offsetX`, `top = workArea.Bottom - height - offsetY`
+- `Center`: `left = workArea.CenterX - width / 2 + offsetX`, `top = workArea.CenterY - height / 2 + offsetY`
+
+When a user drags a widget, WindowManager should derive the best placement from the final window rect and current work area. The simplest MVP rule can preserve the existing anchor and update offsets. A later rule can choose the nearest anchor after drag.
+
+## Size Preset Change Flow
+
+```text
+Running Widgets instance config
+  -> manager.switchSizePreset(instanceId, sizePresetId)
+  -> ConfigStore validates preset against WidgetDefinition
+  -> WidgetRuntime emits semantic size change
+  -> WindowManager recalculates derived Rect
+  -> WidgetWindow applies width and height
+  -> ConfigStore debounced save
+```
+
+No normal user flow writes arbitrary width or height.
 
 ## Z-Order Strategy
 
@@ -137,8 +177,8 @@ True WorkerW or Progman desktop binding is an experiment, not an MVP dependency.
 Window movement, size preset changes, lock, and interaction changes update memory first.
 
 ```text
-WindowManager updates runtime state
-  -> LayoutStore marks dirty
+WindowManager or ManagerBridge updates runtime state
+  -> ConfigStore marks layout dirty
   -> debounce
   -> atomic write to layout.json
 ```

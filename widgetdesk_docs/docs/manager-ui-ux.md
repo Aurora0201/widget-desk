@@ -188,6 +188,165 @@ src/WidgetDesk.ManagerUi/
 
 The published React build should be loaded by ManagerWindow through WebView2 from bundled local assets. `dist/` is committed for now so the desktop app can run without requiring a frontend build step first.
 
+## Manager State Contract
+
+ManagerBridge should return a product-facing state snapshot. React should render from this state and should not reconstruct package trees or runtime relationships from raw ids.
+
+```ts
+type ManagerState = {
+  overview: ManagerOverview;
+  packageTree: PackageTreeNode[];
+  runningWidgets: RunningWidgetRow[];
+  desktopLayout: DesktopLayoutState;
+  packageThemes: PackageThemeGroup[];
+  developer: DeveloperState;
+};
+```
+
+```ts
+type PackageTreeNode = {
+  packageId: string;
+  packageName: string;
+  author?: string;
+  version?: string;
+  categories: CategoryNode[];
+};
+
+type CategoryNode = {
+  categoryId: string;
+  categoryName: string;
+  widgets: WidgetDefinitionSummary[];
+};
+
+type WidgetDefinitionSummary = {
+  widgetType: string;
+  displayName: string;
+  description: string;
+  previewAssetRef?: string;
+  defaultSizePresetId: string;
+  sizePresets: SizePresetView[];
+  requiredDataKeys: string[];
+  permissions: string[];
+};
+```
+
+```ts
+type SizePresetView = {
+  id: string;
+  displayName: string;
+  width: number;
+  height: number;
+  description?: string;
+};
+
+type PlacementView = {
+  anchor: "TopLeft" | "TopRight" | "BottomLeft" | "BottomRight" | "Center";
+  offsetX: number;
+  offsetY: number;
+};
+```
+
+```ts
+type RunningWidgetRow = {
+  instanceId: string;
+  widgetType: string;
+  displayName: string;
+  packageId: string;
+  packageName: string;
+  categoryName: string;
+  enabled: boolean;
+  locked: boolean;
+  interactionLabel: string;
+  selectedSizePresetId: string;
+  selectedSizePresetName: string;
+  availableSizePresets: SizePresetView[];
+  placement: PlacementView;
+  runtimeHealth: "Running" | "Disabled" | "MissingDefinition" | "Error";
+};
+```
+
+```ts
+type DesktopLayoutState = {
+  editMode: boolean;
+  layoutLocked: boolean;
+  autoSaveState: "Idle" | "Pending" | "Saving" | "Error";
+  lastSavedAt?: string;
+};
+```
+
+Developer state may include raw `bounds`, `renderer`, `settingsJson`, validation reports, and bridge logs. Those fields should not leak into the default Overview, Widget Library, Running Widgets, or Desktop Layout pages.
+
+## ManagerBridge Payloads
+
+Normal Manager operations should be task-specific:
+
+```ts
+manager.addWidget({
+  widgetType: string;
+  sizePresetId?: string;
+})
+
+manager.switchSizePreset({
+  instanceId: string;
+  sizePresetId: string;
+})
+
+manager.updatePlacement({
+  instanceId: string;
+  placement: PlacementView;
+})
+
+manager.setWidgetEnabled({
+  instanceId: string;
+  enabled: boolean;
+})
+
+manager.setLayoutLocked({
+  locked: boolean;
+})
+
+manager.resetDesktopPositions()
+manager.restoreDefaultLayout()
+manager.reloadLayout()
+```
+
+`manager.updateDesktopWidget` should not be the primary UI command once this model is implemented. If retained, it is a compatibility or Developer command only.
+
+## Manager Data Flow
+
+Widget Library flow:
+
+```text
+PackageCatalog + WidgetRegistry
+  -> ManagerPresentation.packageTree
+  -> React Widget Library tree
+  -> user selects WidgetDefinitionSummary
+  -> details panel renders definition information
+  -> Add to desktop calls manager.addWidget
+```
+
+Running Widgets flow:
+
+```text
+ConfigStore layout items
+  -> WidgetRuntime resolved instances
+  -> PackageCatalog + WidgetDefinition metadata
+  -> ManagerPresentation.runningWidgets
+  -> React Running Widgets
+  -> instance commands update ConfigStore through ManagerBridge
+```
+
+Desktop Layout flow:
+
+```text
+WindowManager edit state + ConfigStore auto-save state
+  -> ManagerPresentation.desktopLayout
+  -> React Desktop Layout
+  -> lock/reset/restore commands through ManagerBridge
+```
+
+React may keep local UI state such as selected package node, selected widget definition, expanded tree nodes, and active filter text. Source-of-truth state remains in C# runtime modules and returns through `manager.getState`.
+
 ## Recommended Navigation
 
 The Manager should use task-focused navigation:
@@ -265,6 +424,8 @@ Instance configuration rules:
 - Instance configuration lets users switch the selected size preset.
 - A size preset maps to actual runtime dimensions and may include widget-specific layout behavior.
 - Position is shown as anchor plus offset. Raw bounds are developer-only.
+- Changing size calls `manager.switchSizePreset`, not a generic bounds update.
+- Changing placement calls `manager.updatePlacement`, or is produced by desktop dragging through WindowManager.
 
 ## Widget Library Page
 
@@ -300,6 +461,8 @@ Widget Library
 The Widget Library should use a package tree plus details layout. Expanding a package reveals optional categories or groups; expanding a category reveals Widget Definitions. Clicking a Widget Definition shows definition information. It must not open or replace a running instance configuration panel.
 
 Widget details should include preview, name, description, available size presets, permission indicator, and Add button.
+
+Widget details should render from `WidgetDefinitionSummary`. It should not require an `instanceId`, `settingsRef`, or runtime bounds.
 
 Renderer choice should be hidden by default. For example, Weather can use WebView2 internally while the library simply presents it as Weather.
 

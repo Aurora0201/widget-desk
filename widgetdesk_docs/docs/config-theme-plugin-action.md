@@ -39,6 +39,107 @@ Published builds seed this user directory from read-only bundled defaults in `ar
 
 Packaged output should not contain editable top-level `config/`, `themes/`, or `widgets/` directories. Those are user state and belong under `%AppData%/WidgetDesk`; packaged defaults belong under `defaults/`.
 
+## Layout Data Shape
+
+`layout.json` is user state. It should persist widget existence, selected author size preset, placement, and lightweight window behavior.
+
+```json
+{
+  "widgets": [
+    {
+      "instanceId": "clock-main",
+      "widgetType": "core.clock",
+      "renderer": "wpf",
+      "enabled": true,
+      "locked": false,
+      "interactionMode": "Passive",
+      "selectedSizePresetId": "medium",
+      "placement": {
+        "anchor": "TopLeft",
+        "offsetX": 80,
+        "offsetY": 80
+      },
+      "settingsRef": "widgets/clock-main.json"
+    }
+  ]
+}
+```
+
+Rules:
+
+- `selectedSizePresetId` must reference a preset on the corresponding `WidgetDefinition`.
+- `placement` is the persisted position model.
+- Width and height are not stored as normal user layout state.
+- Existing `bounds` data may be read during migration and shown in Developer diagnostics, but new writes should prefer `selectedSizePresetId` and `placement`.
+- Layout writes are automatic and debounced after user placement changes.
+
+## Widget Definition Data Shape
+
+Widget definitions are package-owned author data, not user state.
+
+```json
+{
+  "widgetType": "core.clock",
+  "packageId": "widgetdesk.core",
+  "categoryId": "time-date",
+  "displayName": "Clock",
+  "description": "Desktop time and date widget.",
+  "defaultRenderer": "wpf",
+  "defaultSizePresetId": "medium",
+  "sizePresets": [
+    {
+      "id": "small",
+      "displayName": "Small",
+      "width": 240,
+      "height": 112,
+      "description": "Compact time display."
+    },
+    {
+      "id": "medium",
+      "displayName": "Medium",
+      "width": 320,
+      "height": 150,
+      "description": "Default clock layout."
+    }
+  ],
+  "requiredDataKeys": ["time.now"],
+  "permissions": ["data.time.read"],
+  "settingsSchema": {}
+}
+```
+
+Rules:
+
+- Every widget definition has at least one size preset.
+- `defaultSizePresetId` must point to one of `sizePresets`.
+- The Manager displays size presets as author choices.
+- The runtime derives actual window dimensions from the selected preset.
+
+## Package Catalog Data Shape
+
+`PackageCatalog` is the product-facing read model for installed package contents.
+
+```json
+{
+  "packages": [
+    {
+      "id": "widgetdesk.core",
+      "displayName": "System Widgets",
+      "author": "WidgetDesk",
+      "version": "0.1.0",
+      "categories": [
+        { "id": "time-date", "displayName": "Time And Date", "sortOrder": 10 },
+        { "id": "system-status", "displayName": "System Status", "sortOrder": 20 }
+      ],
+      "widgetDefinitionIds": ["core.clock", "core.calendar", "core.performance"],
+      "themeIds": ["macos-glass", "minimal-solid"]
+    }
+  ]
+}
+```
+
+The Manager's Widget Library should render this as package -> category -> widget. Runtime registries can stay optimized for lookup by id, but the Manager should not reconstruct package structure from hardcoded strings.
+
 ## Hot Reload
 
 ```text
@@ -51,7 +152,7 @@ FileWatcher
   -> affected module updates locally
 ```
 
-Config hot reload must be semantic. A layout bounds change should move a window, not rebuild the whole runtime.
+Config hot reload must be semantic. A placement or size preset change should move or resize a window, not rebuild the whole runtime.
 
 All writes must be debounced, atomic, backed up when useful, and protected against internal write loops.
 
@@ -139,6 +240,18 @@ Plugin types:
 A plugin registers capabilities. It does not create windows.
 
 `PackageCatalog` is the product-facing registry for installed packages. It should connect widgets, package themes, data providers, actions, and assets back to their owning package. `WidgetRegistry` and `ThemeRegistry` remain runtime registries; they should not be the Manager's only source of organization.
+
+Package registration flow:
+
+```text
+Plugin registers package metadata
+  -> PackageCatalog stores package, categories, widgets, themes, assets, providers, actions
+  -> WidgetRegistry stores WidgetDefinition by widgetType
+  -> ThemeRegistry stores ThemeManifest by theme id
+  -> ManagerPresentation builds package tree and details from PackageCatalog + registries
+```
+
+Do not make the React Manager infer package trees from display names or widget groups.
 
 ## Web Widget Packages
 

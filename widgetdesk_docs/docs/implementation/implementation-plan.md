@@ -313,19 +313,23 @@ Build:
 - WidgetDefinition size preset metadata
 - WidgetInstance selected size preset
 - Anchor + offset placement model for layout persistence
+- ConfigStore layout shape with `selectedSizePresetId` and `placement`
+- Manager presentation state with `packageTree`, `runningWidgets`, and `desktopLayout`
 - migration from existing absolute bounds to anchor + offset plus selected preset
 - Widget Library React page using package tree + Widget Definition details
 - Running Widgets React page for active instance management
 - Desktop Layout React page for lock, restore default, reset positions, and reload diagnostics
-- ManagerBridge methods for selecting size preset, updating placement, and layout actions
+- ManagerBridge methods for adding widgets, selecting size preset, updating placement, and layout actions
 
 Acceptance:
 
 - users cannot enter arbitrary widget width and height in normal Manager UI
 - each widget exposes author-defined size presets
 - running widget instances can switch size preset
+- `layout.json` persists `selectedSizePresetId` and `placement`
 - layout saves automatically after user placement
 - layout persistence stores anchor + offset
 - Widget Library click shows definition details, not running instance config
 - Running Widgets manages concrete instances
 - Desktop Layout contains only lightweight layout-level actions
+- Developer diagnostics may show raw bounds, but normal Manager pages do not depend on them
