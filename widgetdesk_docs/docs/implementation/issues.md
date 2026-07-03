@@ -210,16 +210,16 @@ This issue should preserve current management and diagnostic capability, but mov
 
 ## Acceptance criteria
 
-- [ ] Manager has a page or tab shell with at least Desktop Widgets, Widget Library, Themes, and Developer areas.
-- [ ] The default Manager view uses user-facing labels such as Clock, Weather, System Widgets, visible, locked, and click-through.
-- [ ] The default Manager view does not expose `widgetType`, `renderer`, `instanceId`, raw bounds, or settings JSON.
-- [ ] Desktop Widgets page can enable, disable, update layout, update settings, remove, and reload existing widget instances.
-- [ ] Widget Library page groups built-in widgets by package and group.
-- [ ] Users can add built-in widgets from the Widget Library without manually choosing renderer.
-- [ ] Developer area preserves raw diagnostics: instance id, widget type, renderer, bounds, settings JSON, runtime state, and validation report.
-- [ ] Theme controls continue to use ThemeEngine and do not become per-widget style hacks.
-- [ ] Existing smoke commands still pass.
-- [ ] Add or update tests for Manager-facing view models, labels, grouping, or command flow where practical.
+- [x] Manager has a page or tab shell with at least Desktop Widgets, Widget Library, Themes, and Developer areas.
+- [x] The default Manager view uses user-facing labels such as Clock, Weather, System Widgets, visible, locked, and click-through.
+- [x] The default Manager view does not expose `widgetType`, `renderer`, `instanceId`, raw bounds, or settings JSON.
+- [x] Desktop Widgets page can enable, disable, update layout, update settings, remove, and reload existing widget instances.
+- [x] Widget Library page groups built-in widgets by package and group.
+- [x] Users can add built-in widgets from the Widget Library without manually choosing renderer.
+- [x] Developer area preserves raw diagnostics: instance id, widget type, renderer, bounds, settings JSON, runtime state, and validation report.
+- [x] Theme controls continue to use ThemeEngine and do not become per-widget style hacks.
+- [x] Existing smoke commands still pass.
+- [x] Add or update tests for Manager-facing view models, labels, grouping, or command flow where practical.
 
 ## Suggested implementation notes
 

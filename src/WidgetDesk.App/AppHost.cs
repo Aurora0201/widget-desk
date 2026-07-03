@@ -173,6 +173,11 @@ public sealed class AppHost : IDisposable
         return _configStore?.GetLayoutItems() ?? [];
     }
 
+    public IReadOnlyDictionary<string, WidgetDefinition> GetWidgetDefinitions()
+    {
+        return _pluginHost?.WidgetRegistry ?? new Dictionary<string, WidgetDefinition>(StringComparer.OrdinalIgnoreCase);
+    }
+
     public JsonObject GetWidgetSettings(string instanceId)
     {
         return _configStore?.GetWidgetSettings(instanceId) ?? new JsonObject();

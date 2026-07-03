@@ -513,6 +513,56 @@ public sealed class CoreRuntimeTests
         Assert.False(File.Exists(Path.Combine(temp.Path, "config", "user-marker.txt")));
     }
 
+    [Fact]
+    public void ManagerPresentation_BuildsUserFacingDesktopWidgetRows()
+    {
+        var definitions = new Dictionary<string, WidgetDefinition>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["core.clock"] = new("core.clock", "Clock", "wpf", new System.Windows.Size(320, 150), WidgetInteractionMode.Passive, true, ["time.now"], ["data.time.read"])
+        };
+        var items = new[]
+        {
+            new LayoutWidgetItem
+            {
+                InstanceId = "clock-main",
+                WidgetType = "core.clock",
+                Renderer = "wpf",
+                Enabled = true,
+                InteractionMode = "Passive",
+                Bounds = new WidgetBounds { X = 80, Y = 90, Width = 320, Height = 150 }
+            }
+        };
+
+        var rows = ManagerPresentation.BuildDesktopWidgets(items, definitions);
+
+        var row = Assert.Single(rows);
+        Assert.Equal("Clock", row.Name);
+        Assert.Equal("System Widgets", row.PackageName);
+        Assert.Equal("Time And Date", row.GroupName);
+        Assert.Equal("Visible", row.StateLabel);
+        Assert.Equal("Click-through", row.InteractionLabel);
+        Assert.Equal("80, 90", row.PositionLabel);
+    }
+
+    [Fact]
+    public void ManagerPresentation_BuildsWidgetLibraryWithoutManualRendererChoice()
+    {
+        var definitions = new Dictionary<string, WidgetDefinition>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["core.weather"] = new("core.weather", "Weather", "webview2", new System.Windows.Size(360, 220), WidgetInteractionMode.Passive, true, ["weather.current"], ["data.weather.read"])
+        };
+
+        var cards = ManagerPresentation.BuildWidgetLibrary(definitions);
+
+        var card = Assert.Single(cards);
+        Assert.Equal("Weather", card.Name);
+        Assert.Equal("Information Services", card.GroupName);
+        Assert.Equal("System Widgets", card.PackageName);
+        Assert.Equal("webview2", card.DefaultRenderer);
+        Assert.Equal("Click-through", card.InteractionLabel);
+        Assert.Contains("mock weather", card.Description, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTimeOffset.Now.AddSeconds(3);

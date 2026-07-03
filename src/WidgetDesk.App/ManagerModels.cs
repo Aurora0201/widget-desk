@@ -1,0 +1,132 @@
+namespace WidgetDesk.App;
+
+public sealed record ManagerWidgetCard(
+    string WidgetType,
+    string Name,
+    string PackageName,
+    string GroupName,
+    string Description,
+    string DefaultRenderer,
+    string RecommendedSize,
+    string InteractionLabel,
+    IReadOnlyList<string> Permissions);
+
+public sealed record ManagerDesktopWidgetRow(
+    string InstanceId,
+    string WidgetType,
+    string Name,
+    string PackageName,
+    string GroupName,
+    string StateLabel,
+    string InteractionLabel,
+    string LockLabel,
+    string SizeLabel,
+    string PositionLabel,
+    LayoutWidgetItem Source);
+
+public static class ManagerPresentation
+{
+    public const string BuiltInPackageName = "System Widgets";
+
+    public static IReadOnlyList<ManagerWidgetCard> BuildWidgetLibrary(IReadOnlyDictionary<string, WidgetDefinition> definitions)
+    {
+        return definitions.Values
+            .OrderBy(GetGroupName)
+            .ThenBy(definition => definition.Name)
+            .Select(definition => new ManagerWidgetCard(
+                definition.Id,
+                definition.Name,
+                BuiltInPackageName,
+                GetGroupName(definition),
+                GetDescription(definition.Id),
+                definition.DefaultRenderer,
+                FormatSize(definition.DefaultSize.Width, definition.DefaultSize.Height),
+                FormatInteraction(definition.DefaultInteractionMode.ToString()),
+                definition.Permissions))
+            .ToList();
+    }
+
+    public static IReadOnlyList<ManagerDesktopWidgetRow> BuildDesktopWidgets(
+        IEnumerable<LayoutWidgetItem> items,
+        IReadOnlyDictionary<string, WidgetDefinition> definitions)
+    {
+        return items
+            .Select(item =>
+            {
+                definitions.TryGetValue(item.WidgetType, out var definition);
+                var name = definition?.Name ?? ToTitle(item.WidgetType.Replace("core.", ""));
+                var groupName = definition is null ? "Unknown" : GetGroupName(definition);
+                return new ManagerDesktopWidgetRow(
+                    item.InstanceId,
+                    item.WidgetType,
+                    name,
+                    BuiltInPackageName,
+                    groupName,
+                    item.Enabled ? "Visible" : "Hidden",
+                    FormatInteraction(item.InteractionMode),
+                    item.Locked ? "Locked" : "Unlocked",
+                    FormatSize(item.Bounds.Width, item.Bounds.Height),
+                    $"{item.Bounds.X:0}, {item.Bounds.Y:0}",
+                    item);
+            })
+            .OrderBy(row => row.GroupName)
+            .ThenBy(row => row.Name)
+            .ThenBy(row => row.InstanceId)
+            .ToList();
+    }
+
+    public static string GetGroupName(WidgetDefinition definition) => definition.Id switch
+    {
+        "core.clock" or "core.calendar" => "Time And Date",
+        "core.performance" => "System Status",
+        "core.weather" => "Information Services",
+        "core.launcher" => "Quick Actions",
+        _ => "Other"
+    };
+
+    public static string GetDescription(string widgetType) => widgetType switch
+    {
+        "core.clock" => "Show the current time on the desktop.",
+        "core.calendar" => "Show the current month calendar.",
+        "core.performance" => "Show lightweight system status.",
+        "core.weather" => "Show mock weather information through a local Web Widget.",
+        "core.launcher" => "Open common local apps from the desktop.",
+        _ => "Desktop widget"
+    };
+
+    public static string FormatInteraction(string interactionMode)
+    {
+        return Enum.TryParse<WidgetInteractionMode>(interactionMode, true, out var parsed)
+            ? FormatInteraction(parsed)
+            : "Default";
+    }
+
+    public static string FormatInteraction(WidgetInteractionMode interactionMode) => interactionMode switch
+    {
+        WidgetInteractionMode.Interactive => "Clickable",
+        _ => "Click-through"
+    };
+
+    private static string FormatSize(double width, double height)
+    {
+        var area = width * height;
+        var label = area switch
+        {
+            < 50000 => "Small",
+            < 100000 => "Medium",
+            _ => "Large"
+        };
+
+        return $"{label} ({width:0}x{height:0})";
+    }
+
+    private static string ToTitle(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return "Widget";
+        }
+
+        return char.ToUpperInvariant(value[0]) + value[1..];
+    }
+}

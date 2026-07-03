@@ -218,6 +218,8 @@ Acceptance:
 
 Goal: upgrade Manager from a runtime debug panel into a product-facing control center while preserving developer diagnostics.
 
+Status: initial implementation complete. Manager now has a tab shell, user-facing Desktop Widgets and Widget Library pages, Theme controls, and a Developer diagnostics page that preserves raw runtime fields.
+
 Build:
 
 - Manager page or tab shell
@@ -229,11 +231,11 @@ Build:
 
 Acceptance:
 
-- the default Manager view does not expose `widgetType`, `renderer`, `instanceId`, or raw settings JSON
-- users can add built-in widgets from the Widget Library without choosing renderer manually
-- users can manage existing Desktop Widgets with user-facing names and actions
-- current diagnostic capability remains available under Developer or Advanced sections
-- the implementation does not add marketplace, package import, or full theme editor behavior
+- [x] the default Manager view does not expose `widgetType`, `renderer`, `instanceId`, or raw settings JSON
+- [x] users can add built-in widgets from the Widget Library without choosing renderer manually
+- [x] users can manage existing Desktop Widgets with user-facing names and actions
+- [x] current diagnostic capability remains available under Developer or Advanced sections
+- [x] the implementation does not add marketplace, package import, or full theme editor behavior
 
 ## Later
 
