@@ -37,7 +37,7 @@ window.chrome?.webview?.addEventListener("message", (event) => {
 export function invokeManager<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
   const webview = window.chrome?.webview;
   if (!webview) {
-    return Promise.reject(new Error("ManagerBridge is only available inside WidgetDesk."));
+    return Promise.resolve(handlePreviewRequest(method, params) as T);
   }
 
   const id = `manager-${nextId++}`;
@@ -48,4 +48,108 @@ export function invokeManager<T>(method: string, params: Record<string, unknown>
       reject
     });
   });
+}
+
+function handlePreviewRequest(method: string, params: Record<string, unknown>) {
+  if (method === "manager.switchPackageTheme") {
+    previewThemeId = String(params.themeId ?? previewThemeId);
+  }
+
+  return previewState();
+}
+
+let previewThemeId = "macos-glass";
+
+function previewState() {
+  const sizePresets = [
+    { id: "small", displayName: "Small", width: 262, height: 123, description: "Compact author preset." },
+    { id: "medium", displayName: "Medium", width: 320, height: 150, description: "Default author preset." },
+    { id: "large", displayName: "Large", width: 390, height: 183, description: "Expanded author preset." }
+  ];
+  const clock = {
+    instanceId: "clock-main",
+    widgetType: "core.clock",
+    name: "Clock",
+    packageId: "widgetdesk.core",
+    packageName: "System Widgets",
+    groupName: "Time And Date",
+    stateLabel: "Visible",
+    interactionLabel: "Click-through",
+    lockLabel: "Unlocked",
+    sizeLabel: "Medium (320x150)",
+    positionLabel: "Top Left + 80, 80",
+    enabled: true,
+    locked: false,
+    renderer: "wpf",
+    interactionMode: "Passive",
+    bounds: { x: 80, y: 80, width: 320, height: 150 },
+    placement: { anchor: "TopLeft", offsetX: 80, offsetY: 80 },
+    selectedSizePresetId: "medium",
+    selectedSizePresetName: "Medium",
+    availableSizePresets: sizePresets,
+    runtimeHealth: "Running",
+    settings: {}
+  };
+
+  return {
+    runtime: {
+      editMode: false,
+      currentThemeId: previewThemeId,
+      currentThemeName: previewThemeId === "macos-glass" ? "macOS Glass" : "Minimal Solid",
+      desktopWidgetCount: 5,
+      webWidgetCount: 1,
+      availableWidgetCount: 5,
+      dataStatus: "Running",
+      configDirectory: "%AppData%/WidgetDesk"
+    },
+    desktopLayout: {
+      editMode: false,
+      layoutLocked: true,
+      autoSaveState: "Idle",
+      lastSavedAt: ""
+    },
+    packageTree: [
+      {
+        packageId: "widgetdesk.core",
+        packageName: "System Widgets",
+        description: "Built-in WidgetDesk skin package.",
+        categories: [
+          {
+            categoryId: "time-date",
+            categoryName: "Time And Date",
+            widgets: [
+              { widgetType: "core.clock", name: "Clock", description: "Show the current time on the desktop.", defaultSizePresetId: "medium", sizePresets, interactionLabel: "Click-through", permissions: ["data.time.read"] },
+              { widgetType: "core.calendar", name: "Calendar", description: "Show the current month calendar.", defaultSizePresetId: "medium", sizePresets, interactionLabel: "Clickable", permissions: [] }
+            ]
+          },
+          {
+            categoryId: "system-status",
+            categoryName: "System Status",
+            widgets: [
+              { widgetType: "core.performance", name: "Performance", description: "Show lightweight system status.", defaultSizePresetId: "medium", sizePresets, interactionLabel: "Click-through", permissions: ["data.performance.read"] }
+            ]
+          }
+        ]
+      }
+    ],
+    themePackages: [
+      {
+        packageId: "widgetdesk.core",
+        packageName: "System Widgets",
+        description: "Built-in WidgetDesk skin package for core desktop widgets.",
+        widgetCount: 5,
+        themes: [
+          { themeId: "macos-glass", name: "macOS Glass", description: "Translucent dark glass surface.", accent: "#7AA2FF", isCurrent: previewThemeId === "macos-glass" },
+          { themeId: "minimal-solid", name: "Minimal Solid", description: "Quiet solid surface.", accent: "#116D6E", isCurrent: previewThemeId === "minimal-solid" }
+        ]
+      }
+    ],
+    runningWidgets: [clock],
+    desktopWidgets: [clock],
+    widgetLibrary: [],
+    developer: {
+      configDirectory: "%AppData%/WidgetDesk",
+      runningWidgets: [clock]
+    }
+  };
 }

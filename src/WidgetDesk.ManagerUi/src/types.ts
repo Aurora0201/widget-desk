@@ -10,12 +10,59 @@ export type ManagerState = {
     configDirectory: string;
   };
   themePackages: ThemePackage[];
+  packageTree: PackageTreeNode[];
+  runningWidgets: RunningWidget[];
+  desktopLayout: DesktopLayoutState;
   desktopWidgets: DesktopWidget[];
   widgetLibrary: WidgetCard[];
   developer: {
     configDirectory: string;
     runningWidgets: DeveloperWidget[];
   };
+};
+
+export type PackageTreeNode = {
+  packageId: string;
+  packageName: string;
+  description: string;
+  categories: CategoryNode[];
+};
+
+export type CategoryNode = {
+  categoryId: string;
+  categoryName: string;
+  widgets: WidgetDefinitionSummary[];
+};
+
+export type WidgetDefinitionSummary = {
+  widgetType: string;
+  name: string;
+  description: string;
+  defaultSizePresetId: string;
+  sizePresets: SizePreset[];
+  interactionLabel: string;
+  permissions: string[];
+};
+
+export type SizePreset = {
+  id: string;
+  displayName: string;
+  width: number;
+  height: number;
+  description: string;
+};
+
+export type Placement = {
+  anchor: "TopLeft" | "TopRight" | "BottomLeft" | "BottomRight" | "Center";
+  offsetX: number;
+  offsetY: number;
+};
+
+export type DesktopLayoutState = {
+  editMode: boolean;
+  layoutLocked: boolean;
+  autoSaveState: "Idle" | "Pending" | "Saving" | "Error";
+  lastSavedAt?: string;
 };
 
 export type ThemePackage = {
@@ -50,7 +97,16 @@ export type DesktopWidget = {
   renderer: string;
   interactionMode: string;
   bounds: { x: number; y: number; width: number; height: number };
+  placement: Placement;
+  selectedSizePresetId: string;
+  selectedSizePresetName: string;
+  availableSizePresets: SizePreset[];
   settings: Record<string, unknown>;
+};
+
+export type RunningWidget = DesktopWidget & {
+  packageId: string;
+  runtimeHealth: "Running" | "Disabled" | "MissingDefinition" | "Error";
 };
 
 export type WidgetCard = {
@@ -61,6 +117,8 @@ export type WidgetCard = {
   description: string;
   defaultRenderer: string;
   recommendedSize: string;
+  defaultSizePresetId: string;
+  sizePresets: SizePreset[];
   interactionLabel: string;
   permissions: string[];
 };

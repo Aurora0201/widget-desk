@@ -541,7 +541,7 @@ public sealed class CoreRuntimeTests
         Assert.Equal("Time And Date", row.GroupName);
         Assert.Equal("Visible", row.StateLabel);
         Assert.Equal("Click-through", row.InteractionLabel);
-        Assert.Equal("80, 90", row.PositionLabel);
+        Assert.Equal("Top Left + 80, 90", row.PositionLabel);
     }
 
     [Fact]
@@ -559,6 +559,8 @@ public sealed class CoreRuntimeTests
         Assert.Equal("Information Services", card.GroupName);
         Assert.Equal("System Widgets", card.PackageName);
         Assert.Equal("webview2", card.DefaultRenderer);
+        Assert.Equal("medium", card.DefaultSizePresetId);
+        Assert.Equal(3, card.SizePresets.Count);
         Assert.Equal("Click-through", card.InteractionLabel);
         Assert.Contains("mock weather", card.Description, StringComparison.OrdinalIgnoreCase);
     }

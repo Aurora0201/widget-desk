@@ -1,3 +1,5 @@
+using WpfSize = System.Windows.Size;
+
 namespace WidgetDesk.App;
 
 public sealed record ManagerWidgetCard(
@@ -8,8 +10,17 @@ public sealed record ManagerWidgetCard(
     string Description,
     string DefaultRenderer,
     string RecommendedSize,
+    string DefaultSizePresetId,
+    IReadOnlyList<ManagerSizePreset> SizePresets,
     string InteractionLabel,
     IReadOnlyList<string> Permissions);
+
+public sealed record ManagerSizePreset(
+    string Id,
+    string DisplayName,
+    double Width,
+    double Height,
+    string Description);
 
 public sealed record ManagerDesktopWidgetRow(
     string InstanceId,
@@ -56,6 +67,8 @@ public static class ManagerPresentation
                 GetDescription(definition.Id),
                 definition.DefaultRenderer,
                 FormatSize(definition.DefaultSize.Width, definition.DefaultSize.Height),
+                "medium",
+                BuildSizePresets(definition.DefaultSize),
                 FormatInteraction(definition.DefaultInteractionMode.ToString()),
                 definition.Permissions))
             .ToList();
@@ -81,7 +94,7 @@ public static class ManagerPresentation
                     FormatInteraction(item.InteractionMode),
                     item.Locked ? "Locked" : "Unlocked",
                     FormatSize(item.Bounds.Width, item.Bounds.Height),
-                    $"{item.Bounds.X:0}, {item.Bounds.Y:0}",
+                    $"Top Left + {item.Bounds.X:0}, {item.Bounds.Y:0}",
                     item);
             })
             .OrderBy(row => row.GroupName)
@@ -174,6 +187,33 @@ public static class ManagerPresentation
         WidgetInteractionMode.Interactive => "Clickable",
         _ => "Click-through"
     };
+
+    public static IReadOnlyList<ManagerSizePreset> BuildSizePresets(WpfSize defaultSize)
+    {
+        var mediumWidth = Math.Max(120, defaultSize.Width);
+        var mediumHeight = Math.Max(80, defaultSize.Height);
+        return
+        [
+            new ManagerSizePreset(
+                "small",
+                "Small",
+                Math.Round(mediumWidth * 0.82),
+                Math.Round(mediumHeight * 0.82),
+                "Compact author preset."),
+            new ManagerSizePreset(
+                "medium",
+                "Medium",
+                Math.Round(mediumWidth),
+                Math.Round(mediumHeight),
+                "Default author preset."),
+            new ManagerSizePreset(
+                "large",
+                "Large",
+                Math.Round(mediumWidth * 1.22),
+                Math.Round(mediumHeight * 1.22),
+                "Expanded author preset.")
+        ];
+    }
 
     private static string FormatSize(double width, double height)
     {

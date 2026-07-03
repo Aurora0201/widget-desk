@@ -10,11 +10,13 @@ import {
   FolderOpen,
   Grid3X3,
   Layers3,
+  LayoutGrid,
   Lock,
   Monitor,
   Paintbrush,
   Plus,
   RefreshCw,
+  RotateCcw,
   Settings,
   Sparkles,
   Trash2,
@@ -22,15 +24,18 @@ import {
   Wrench
 } from "lucide-react";
 import { invokeManager } from "./bridge";
-import type { DesktopWidget, ManagerState, WidgetCard } from "./types";
+import type { ManagerState, RunningWidget, WidgetDefinitionSummary } from "./types";
 import "./styles.css";
 
-const pages = ["Overview", "Desktop Widgets", "Widget Library", "Themes", "Developer"] as const;
+const pages = ["Overview", "Running Widgets", "Desktop Layout", "Widget Library", "Themes", "Developer"] as const;
 type Page = (typeof pages)[number];
+type IconType = React.ComponentType<{ size?: number; className?: string; strokeWidth?: number }>;
+type RunFn = <T>(action: () => Promise<T>, message: string) => Promise<void>;
 
-const pageIcons = {
+const pageIcons: Record<Page, IconType> = {
   Overview: Activity,
-  "Desktop Widgets": Monitor,
+  "Running Widgets": Monitor,
+  "Desktop Layout": LayoutGrid,
   "Widget Library": Grid3X3,
   Themes: Paintbrush,
   Developer: Bug
@@ -39,11 +44,17 @@ const pageIcons = {
 function App() {
   const [page, setPage] = useState<Page>("Overview");
   const [state, setState] = useState<ManagerState | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedInstanceId, setSelectedInstanceId] = useState<string | null>(null);
+  const [selectedWidgetType, setSelectedWidgetType] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
 
-  const selected = state?.desktopWidgets.find((widget) => widget.instanceId === selectedId) ?? state?.desktopWidgets[0] ?? null;
+  const runningWidgets = state?.runningWidgets ?? state?.desktopWidgets ?? [];
+  const selectedInstance = runningWidgets.find((widget) => widget.instanceId === selectedInstanceId) ?? runningWidgets[0] ?? null;
+  const selectedDefinition = useMemo(() => {
+    const all = state?.packageTree.flatMap((pkg) => pkg.categories.flatMap((category) => category.widgets)) ?? [];
+    return all.find((widget) => widget.widgetType === selectedWidgetType) ?? all[0] ?? null;
+  }, [selectedWidgetType, state]);
 
   async function refresh(message = "") {
     try {
@@ -51,7 +62,10 @@ function App() {
       const next = await invokeManager<ManagerState>("manager.getState");
       setState(next);
       if (message) setStatus(message);
-      if (!selectedId && next.desktopWidgets[0]) setSelectedId(next.desktopWidgets[0].instanceId);
+      const nextRunning = next.runningWidgets ?? next.desktopWidgets;
+      if (!selectedInstanceId && nextRunning[0]) setSelectedInstanceId(nextRunning[0].instanceId);
+      const firstDefinition = next.packageTree?.[0]?.categories?.[0]?.widgets?.[0];
+      if (!selectedWidgetType && firstDefinition) setSelectedWidgetType(firstDefinition.widgetType);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -80,127 +94,115 @@ function App() {
   }
 
   return (
-    <main className="min-h-screen bg-desk-bg px-8 py-7 text-desk-ink">
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-5">
-        <div className="max-w-2xl">
-          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-desk-line bg-white text-desk-accent">
-            <Sparkles size={22} strokeWidth={2.2} />
+    <main className="min-h-screen bg-desk-bg text-desk-ink">
+      <div className="mx-auto grid min-h-screen max-w-[1440px] grid-cols-[236px_minmax(0,1fr)]">
+        <aside className="border-r border-desk-line bg-desk-panel px-4 py-5">
+          <div className="mb-6 flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-desk-accent text-white">
+              <Sparkles size={20} />
+            </div>
+            <div>
+              <h1 className="text-base font-bold">WidgetDesk</h1>
+              <p className="text-xs font-semibold text-desk-muted">Manager</p>
+            </div>
           </div>
-          <h1 className="text-3xl font-bold tracking-normal">WidgetDesk Manager</h1>
-          <p className="mt-2 text-sm leading-6 text-desk-muted">
-            Manage skin packages, desktop widgets, package themes, and diagnostics.
-          </p>
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
-          <ActionButton icon={Wrench} onClick={() => run(() => invokeManager("manager.toggleEditMode"), "Edit mode toggled.")}>
-            Toggle edit mode
-          </ActionButton>
-          <ActionButton icon={RefreshCw} onClick={() => run(() => invokeManager("manager.reloadLayout"), "Desktop widgets reloaded.")}>
-            Reload layout
-          </ActionButton>
-          <ActionButton icon={FolderOpen} onClick={() => run(() => invokeManager("manager.openConfigFolder"), "Config folder opened.")}>
-            Open config
-          </ActionButton>
-          <ActionButton icon={RefreshCw} onClick={() => refresh("Manager refreshed.")}>
-            Refresh
-          </ActionButton>
-        </div>
-      </header>
+          <nav className="grid gap-1">
+            {pages.map((item) => {
+              const Icon = pageIcons[item];
+              return (
+                <button
+                  className={`flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-bold transition ${
+                    item === page ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-desk-ink"
+                  }`}
+                  key={item}
+                  onClick={() => setPage(item)}
+                >
+                  <Icon size={16} />
+                  {item}
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
 
-      <nav className="mb-5 flex flex-wrap gap-2">
-        {pages.map((item) => {
-          const Icon = pageIcons[item];
-          return (
-            <button
-              className={`inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition ${
-                item === page
-                  ? "border-desk-line bg-white text-desk-ink"
-                  : "border-transparent bg-transparent text-slate-600 hover:border-desk-line hover:bg-white/70"
-              }`}
-              key={item}
-              onClick={() => setPage(item)}
-            >
-              <Icon size={16} />
-              {item}
-            </button>
-          );
-        })}
-      </nav>
+        <section className="min-w-0 px-7 py-6">
+          <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-bold tracking-normal">{page}</h2>
+              <p className="mt-1 text-sm leading-6 text-desk-muted">Package-first widget management with instance and layout controls kept separate.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <ActionButton icon={RefreshCw} onClick={() => refresh("Manager refreshed.")}>Refresh</ActionButton>
+              <ActionButton icon={FolderOpen} onClick={() => run(() => invokeManager("manager.openConfigFolder"), "Config folder opened.")}>Config</ActionButton>
+            </div>
+          </header>
 
-      {status && <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">{status}</div>}
-      {error && <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-900">{error}</div>}
+          {status && <Banner tone="success">{status}</Banner>}
+          {error && <Banner tone="error">{error}</Banner>}
 
-      {page === "Overview" && <Overview state={state} run={run} />}
-      {page === "Desktop Widgets" && <DesktopWidgets state={state} selected={selected} setSelectedId={setSelectedId} run={run} />}
-      {page === "Widget Library" && <WidgetLibrary state={state} run={run} />}
-      {page === "Themes" && <Themes state={state} run={run} />}
-      {page === "Developer" && <Developer state={state} />}
+          {page === "Overview" && <Overview state={state} run={run} />}
+          {page === "Running Widgets" && <RunningWidgets widgets={runningWidgets as RunningWidget[]} selected={selectedInstance as RunningWidget | null} setSelectedId={setSelectedInstanceId} run={run} />}
+          {page === "Desktop Layout" && <DesktopLayout state={state} run={run} />}
+          {page === "Widget Library" && <WidgetLibrary state={state} selected={selectedDefinition} setSelectedWidgetType={setSelectedWidgetType} run={run} />}
+          {page === "Themes" && <Themes state={state} run={run} />}
+          {page === "Developer" && <Developer state={state} />}
+        </section>
+      </div>
     </main>
   );
 }
 
 function Overview({ state, run }: { state: ManagerState; run: RunFn }) {
-  return (
-    <section className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
-      <div className="xl:col-span-2">
-        <PageTitle title="Installed Skin Packages" subtitle="Packages own their themes. Choose a skin inside its package first; widget and layout operations stay secondary." />
-        <ThemePackageList state={state} run={run} />
-      </div>
-      <RuntimePanel state={state} />
-      <QuickActions run={run} />
-    </section>
-  );
-}
+  const metrics = [
+    ["Running", state.runningWidgets?.length ?? state.desktopWidgets.length, Monitor],
+    ["Packages", state.packageTree?.length ?? state.themePackages.length, Boxes],
+    ["Library", state.runtime.availableWidgetCount, Grid3X3],
+    ["Data", state.runtime.dataStatus, Activity]
+  ] as const;
 
-function Themes({ state, run }: { state: ManagerState; run: RunFn }) {
-  return (
-    <section>
-      <PageTitle title="Package Themes" subtitle="Themes are grouped by owning package. There is no global theme list." />
-      <ThemePackageList state={state} run={run} />
-    </section>
-  );
-}
-
-function ThemePackageList({ state, run }: { state: ManagerState; run: RunFn }) {
   return (
     <div className="grid gap-4">
+      <div className="grid gap-3 md:grid-cols-4">
+        {metrics.map(([label, value, Icon]) => (
+          <section className="rounded-lg border border-desk-line bg-white p-4" key={label}>
+            <Icon className="mb-3 text-desk-accent" size={18} />
+            <strong className="block text-xl leading-6">{value}</strong>
+            <span className="text-xs font-bold text-desk-muted">{label}</span>
+          </section>
+        ))}
+      </div>
+      <section className="rounded-lg border border-desk-line bg-white p-5">
+        <SectionHeader icon={Boxes} title="Installed Skin Packages" subtitle="Packages own their widgets and themes. Browse definitions in the library; manage concrete instances in Running Widgets." />
+        <PackageSummary state={state} run={run} />
+      </section>
+    </div>
+  );
+}
+
+function PackageSummary({ state, run }: { state: ManagerState; run: RunFn }) {
+  return (
+    <div className="mt-4 grid gap-3">
       {state.themePackages.map((pkg) => (
-        <article className="overflow-hidden rounded-xl border border-desk-line bg-white" key={pkg.packageId}>
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-desk-line bg-gradient-to-b from-white to-slate-50 px-5 py-4">
+        <article className="rounded-lg border border-desk-line bg-slate-50 p-4" key={pkg.packageId}>
+          <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">
-                <Boxes size={14} />
-                Skin package
-              </div>
-              <h2 className="text-xl font-bold">{pkg.packageName}</h2>
-              <p className="mt-1 text-sm leading-6 text-desk-muted">
-                {pkg.widgetCount} widgets / {pkg.description}
-              </p>
+              <h3 className="text-base font-bold">{pkg.packageName}</h3>
+              <p className="mt-1 text-sm leading-6 text-desk-muted">{pkg.description}</p>
             </div>
-            <span className="rounded-full bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700">{pkg.themes.length} skins</span>
-          </header>
-          <div className="grid gap-3 p-4 md:grid-cols-2">
+            <Chip icon={Boxes}>{pkg.widgetCount} widgets</Chip>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
             {pkg.themes.map((theme) => (
-              <section
-                className={`grid min-h-36 grid-rows-[auto_auto_1fr_auto] gap-2 rounded-xl border p-4 ${
-                  theme.isCurrent ? "border-desk-accent bg-teal-50" : "border-desk-line bg-slate-50"
+              <button
+                className={`inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-bold transition ${
+                  theme.isCurrent ? "border-desk-accent bg-teal-50 text-desk-accent" : "border-desk-line bg-white hover:border-slate-400"
                 }`}
                 key={theme.themeId}
+                onClick={() => run(() => invokeManager("manager.switchPackageTheme", { themeId: theme.themeId }), `Applied ${theme.name}.`)}
               >
-                <div className="flex items-center justify-between gap-3">
-                  <i className="block h-5 w-10 rounded-md border border-black/10" style={{ background: theme.accent }} />
-                  {theme.isCurrent && <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-1 text-xs font-bold text-desk-accent"><Check size={13} /> Active</span>}
-                </div>
-                <h3 className="text-base font-bold">{theme.name}</h3>
-                <p className="text-sm leading-6 text-desk-muted">{theme.description}</p>
-                <ActionButton
-                  disabled={theme.isCurrent}
-                  icon={theme.isCurrent ? Check : Paintbrush}
-                  onClick={() => run(() => invokeManager("manager.switchPackageTheme", { themeId: theme.themeId }), `Applied ${theme.name}.`)}
-                >
-                  {theme.isCurrent ? "In use" : "Apply"}
-                </ActionButton>
-              </section>
+                <i className="h-3 w-5 rounded-sm border border-black/10" style={{ background: theme.accent }} />
+                {theme.name}
+              </button>
             ))}
           </div>
         </article>
@@ -209,195 +211,190 @@ function ThemePackageList({ state, run }: { state: ManagerState; run: RunFn }) {
   );
 }
 
-function RuntimePanel({ state }: { state: ManagerState }) {
-  const metrics = [
-    ["Edit mode", state.runtime.editMode ? "On" : "Off", state.runtime.editMode ? Unlock : Lock],
-    ["Current theme", state.runtime.currentThemeName, Paintbrush],
-    ["Desktop widgets", state.runtime.desktopWidgetCount, Monitor],
-    ["Web widgets", state.runtime.webWidgetCount, Layers3],
-    ["Available widgets", state.runtime.availableWidgetCount, Grid3X3],
-    ["Data status", state.runtime.dataStatus, Activity]
-  ] as const;
-
+function RunningWidgets({ widgets, selected, setSelectedId, run }: { widgets: RunningWidget[]; selected: RunningWidget | null; setSelectedId: (id: string) => void; run: RunFn }) {
   return (
-    <section className="rounded-xl border border-desk-line bg-white p-5">
-      <SectionHeader icon={Activity} title="Runtime Status" subtitle="Check what is running before changing layout or entering edit mode." />
-      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        {metrics.map(([label, value, Icon]) => (
-          <div className="rounded-lg border border-desk-line bg-slate-50 p-3" key={label}>
-            <Icon className="mb-3 text-desk-accent" size={17} />
-            <strong className="block text-lg leading-5">{value}</strong>
-            <span className="mt-1 block text-xs font-bold text-desk-muted">{label}</span>
-          </div>
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid gap-3">
+        {widgets.map((widget) => (
+          <button
+            className={`rounded-lg border bg-white p-4 text-left transition ${
+              selected?.instanceId === widget.instanceId ? "border-desk-accent bg-teal-50" : "border-desk-line hover:border-slate-400"
+            }`}
+            key={widget.instanceId}
+            onClick={() => setSelectedId(widget.instanceId)}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold">{widget.name}</h3>
+                <p className="mt-1 text-sm text-desk-muted">{widget.packageName} / {widget.groupName}</p>
+              </div>
+              <ChevronRight className="text-slate-400" size={18} />
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Chip icon={Eye}>{widget.enabled ? "Visible" : "Hidden"}</Chip>
+              <Chip icon={widget.locked ? Lock : Unlock}>{widget.locked ? "Locked" : "Unlocked"}</Chip>
+              <Chip icon={LayoutGrid}>{widget.placement.anchor} + {widget.placement.offsetX}, {widget.placement.offsetY}</Chip>
+              <Chip icon={Settings}>{widget.selectedSizePresetName}</Chip>
+            </div>
+          </button>
         ))}
       </div>
-    </section>
+      <InstancePanel widget={selected} run={run} />
+    </div>
   );
 }
 
-function QuickActions({ run }: { run: RunFn }) {
-  return (
-    <section className="rounded-xl border border-desk-line bg-white p-5">
-      <SectionHeader icon={Settings} title="Common Actions" subtitle="Shortcuts for the running desktop." />
-      <div className="mt-4 grid gap-2">
-        <ActionButton icon={Wrench} onClick={() => run(() => invokeManager("manager.toggleEditMode"), "Edit mode toggled.")}>Toggle edit mode</ActionButton>
-        <ActionButton icon={RefreshCw} onClick={() => run(() => invokeManager("manager.reloadLayout"), "Desktop widgets reloaded.")}>Reload desktop widgets</ActionButton>
-        <ActionButton icon={FolderOpen} onClick={() => run(() => invokeManager("manager.openConfigFolder"), "Config folder opened.")}>Open config folder</ActionButton>
-      </div>
-    </section>
-  );
-}
-
-function DesktopWidgets({ state, selected, setSelectedId, run }: {
-  state: ManagerState;
-  selected: DesktopWidget | null;
-  setSelectedId: (id: string) => void;
-  run: RunFn;
-}) {
-  return (
-    <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-      <div>
-        <PageTitle title="Desktop Widgets" subtitle="Manage concrete widget instances already placed on the desktop." />
-        <div className="grid gap-3">
-          {state.desktopWidgets.map((widget) => (
-            <article
-              className={`cursor-pointer rounded-xl border bg-white p-4 transition ${
-                selected?.instanceId === widget.instanceId ? "border-desk-accent bg-teal-50" : "border-desk-line hover:border-slate-300"
-              }`}
-              key={widget.instanceId}
-              onClick={() => setSelectedId(widget.instanceId)}
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h3 className="text-base font-bold">{widget.name}</h3>
-                  <p className="mt-1 text-sm text-desk-muted">{widget.packageName} / {widget.groupName}</p>
-                </div>
-                <ChevronRight className="text-slate-400" size={18} />
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Chip icon={Eye}>{widget.stateLabel}</Chip>
-                <Chip icon={widget.locked ? Lock : Unlock}>{widget.lockLabel}</Chip>
-                <Chip icon={Activity}>{widget.interactionLabel}</Chip>
-              </div>
-              <small className="mt-3 block text-desk-muted">{widget.positionLabel} / {widget.sizeLabel}</small>
-            </article>
-          ))}
-        </div>
-      </div>
-      <WidgetEditor widget={selected} run={run} />
-    </section>
-  );
-}
-
-function WidgetEditor({ widget, run }: { widget: DesktopWidget | null; run: RunFn }) {
-  const [draft, setDraft] = useState<DesktopWidget | null>(widget);
+function InstancePanel({ widget, run }: { widget: RunningWidget | null; run: RunFn }) {
   const [settings, setSettings] = useState("{}");
 
   useEffect(() => {
-    setDraft(widget);
     setSettings(JSON.stringify(widget?.settings ?? {}, null, 2));
   }, [widget]);
 
-  if (!draft) {
-    return <aside className="rounded-xl border border-desk-line bg-white p-5 text-sm font-semibold text-desk-muted">Select a desktop widget.</aside>;
-  }
-
-  function setBound(name: keyof DesktopWidget["bounds"], value: string) {
-    setDraft((current) => current ? { ...current, bounds: { ...current.bounds, [name]: Number(value) } } : current);
+  if (!widget) {
+    return <aside className="rounded-lg border border-desk-line bg-white p-5 text-sm font-semibold text-desk-muted">Select a running widget.</aside>;
   }
 
   return (
-    <aside className="grid gap-3 rounded-xl border border-desk-line bg-white p-5">
-      <SectionHeader icon={Settings} title="Configure Desktop Widget" subtitle={draft.name} />
+    <aside className="grid gap-4 rounded-lg border border-desk-line bg-white p-5">
+      <SectionHeader icon={Settings} title="Instance Configuration" subtitle={widget.name} />
       <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
-        <input type="checkbox" checked={draft.enabled} onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })} />
-        Visible
+        <input type="checkbox" checked={widget.enabled} onChange={(event) => run(() => invokeManager("manager.setWidgetEnabled", { instanceId: widget.instanceId, enabled: event.target.checked }), "Visibility updated.")} />
+        Visible on desktop
       </label>
-      <div className="grid grid-cols-2 gap-2">
-        <Field label="X" value={draft.bounds.x} onChange={(value) => setBound("x", value)} />
-        <Field label="Y" value={draft.bounds.y} onChange={(value) => setBound("y", value)} />
-        <Field label="Width" value={draft.bounds.width} onChange={(value) => setBound("width", value)} />
-        <Field label="Height" value={draft.bounds.height} onChange={(value) => setBound("height", value)} />
-      </div>
       <label className="grid gap-1 text-sm font-bold text-slate-700">
-        Interaction
-        <select className="h-10 rounded-lg border border-slate-300 bg-white px-3 font-normal" value={draft.interactionMode} onChange={(event) => setDraft({ ...draft, interactionMode: event.target.value })}>
-          <option>Passive</option>
-          <option>Interactive</option>
+        Size preset
+        <select className="h-10 rounded-lg border border-slate-300 bg-white px-3 font-normal" value={widget.selectedSizePresetId} onChange={(event) => run(() => invokeManager("manager.switchSizePreset", { instanceId: widget.instanceId, sizePresetId: event.target.value }), "Size preset updated.")}>
+          {widget.availableSizePresets.map((preset) => (
+            <option key={preset.id} value={preset.id}>{preset.displayName} ({preset.width}x{preset.height})</option>
+          ))}
         </select>
       </label>
-      <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
-        <input type="checkbox" checked={draft.locked} onChange={(event) => setDraft({ ...draft, locked: event.target.checked })} />
-        Locked
-      </label>
-      <ActionButton icon={Check} onClick={() => run(() => invokeManager("manager.updateDesktopWidget", {
-        instanceId: draft.instanceId,
-        enabled: draft.enabled,
-        locked: draft.locked,
-        interactionMode: draft.interactionMode,
-        bounds: draft.bounds
-      }), "Desktop widget updated.")}>Apply layout</ActionButton>
+      <div className="rounded-lg border border-desk-line bg-slate-50 p-3 text-sm">
+        <div className="font-bold text-slate-700">Placement</div>
+        <div className="mt-1 text-desk-muted">{widget.placement.anchor} + {widget.placement.offsetX}, {widget.placement.offsetY}</div>
+      </div>
       <label className="grid gap-1 text-sm font-bold text-slate-700">
         Advanced settings JSON
         <textarea className="min-h-32 resize-y rounded-lg border border-slate-300 bg-white p-3 font-mono text-xs font-normal" value={settings} onChange={(event) => setSettings(event.target.value)} />
       </label>
-      <ActionButton icon={Check} onClick={() => run(() => invokeManager("manager.updateWidgetSettings", {
-        instanceId: draft.instanceId,
-        settings: JSON.parse(settings) as Record<string, unknown>
-      }), "Advanced settings applied.")}>Apply advanced settings</ActionButton>
-      <ActionButton danger icon={Trash2} onClick={() => run(() => invokeManager("manager.removeDesktopWidget", { instanceId: draft.instanceId }), "Desktop widget removed.")}>Remove</ActionButton>
+      <ActionButton icon={Check} onClick={() => run(() => invokeManager("manager.updateWidgetSettings", { instanceId: widget.instanceId, settings: JSON.parse(settings) as Record<string, unknown> }), "Advanced settings applied.")}>Apply settings</ActionButton>
+      <ActionButton danger icon={Trash2} onClick={() => run(() => invokeManager("manager.removeDesktopWidget", { instanceId: widget.instanceId }), "Widget removed.")}>Remove instance</ActionButton>
     </aside>
   );
 }
 
-function WidgetLibrary({ state, run }: { state: ManagerState; run: RunFn }) {
-  const groups = useMemo(() => groupBy(state.widgetLibrary, (card) => card.groupName), [state.widgetLibrary]);
+function DesktopLayout({ state, run }: { state: ManagerState; run: RunFn }) {
   return (
-    <section>
-      <PageTitle title="Widget Library" subtitle="Add widgets without choosing renderer internals." />
-      {Object.entries(groups).map(([group, cards]) => (
-        <section className="mt-5" key={group}>
-          <h2 className="mb-3 text-lg font-bold">{group}</h2>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {cards.map((card) => <WidgetCardView key={card.widgetType} card={card} run={run} />)}
+    <div className="grid gap-4 lg:grid-cols-3">
+      <section className="rounded-lg border border-desk-line bg-white p-5 lg:col-span-2">
+        <SectionHeader icon={LayoutGrid} title="Layout State" subtitle="Desktop placement is auto-saved. This page keeps only lightweight layout operations." />
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <StatusTile label="Edit mode" value={state.desktopLayout.editMode ? "On" : "Off"} icon={state.desktopLayout.editMode ? Unlock : Lock} />
+          <StatusTile label="Layout lock" value={state.desktopLayout.layoutLocked ? "Locked" : "Unlocked"} icon={Lock} />
+          <StatusTile label="Auto-save" value={state.desktopLayout.autoSaveState} icon={RefreshCw} />
+        </div>
+      </section>
+      <section className="rounded-lg border border-desk-line bg-white p-5">
+        <SectionHeader icon={Wrench} title="Layout Actions" subtitle="No named profiles or complex schemes." />
+        <div className="mt-4 grid gap-2">
+          <ActionButton icon={Wrench} onClick={() => run(() => invokeManager("manager.toggleEditMode"), "Edit mode toggled.")}>Toggle edit mode</ActionButton>
+          <ActionButton icon={RotateCcw} onClick={() => run(() => invokeManager("manager.resetDesktopPositions"), "Desktop positions reset.")}>Reset positions</ActionButton>
+          <ActionButton icon={RefreshCw} onClick={() => run(() => invokeManager("manager.restoreDefaultLayout"), "Default layout restored.")}>Restore default</ActionButton>
+          <ActionButton icon={RefreshCw} onClick={() => run(() => invokeManager("manager.reloadLayout"), "Layout reloaded.")}>Reload layout</ActionButton>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function WidgetLibrary({ state, selected, setSelectedWidgetType, run }: { state: ManagerState; selected: WidgetDefinitionSummary | null; setSelectedWidgetType: (widgetType: string) => void; run: RunFn }) {
+  return (
+    <div className="grid gap-5 xl:grid-cols-[320px_minmax(0,1fr)]">
+      <aside className="rounded-lg border border-desk-line bg-white p-4">
+        <SectionHeader icon={Grid3X3} title="Package Tree" subtitle="Package -> category -> widget definition." />
+        <div className="mt-4 grid gap-4">
+          {state.packageTree.map((pkg) => (
+            <div key={pkg.packageId}>
+              <h3 className="mb-2 flex items-center gap-2 text-sm font-bold"><Boxes size={15} /> {pkg.packageName}</h3>
+              {pkg.categories.map((category) => (
+                <div className="mb-3 ml-2 border-l border-desk-line pl-3" key={category.categoryId}>
+                  <div className="mb-1 text-xs font-bold text-desk-muted">{category.categoryName}</div>
+                  <div className="grid gap-1">
+                    {category.widgets.map((widget) => (
+                      <button className={`rounded-md px-2 py-2 text-left text-sm font-bold ${selected?.widgetType === widget.widgetType ? "bg-teal-50 text-desk-accent" : "hover:bg-slate-100"}`} key={widget.widgetType} onClick={() => setSelectedWidgetType(widget.widgetType)}>
+                        {widget.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </aside>
+      <DefinitionDetails definition={selected} run={run} />
+    </div>
+  );
+}
+
+function DefinitionDetails({ definition, run }: { definition: WidgetDefinitionSummary | null; run: RunFn }) {
+  if (!definition) {
+    return <section className="rounded-lg border border-desk-line bg-white p-5 text-sm font-semibold text-desk-muted">Select a widget definition.</section>;
+  }
+
+  return (
+    <section className="rounded-lg border border-desk-line bg-white p-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h3 className="text-xl font-bold">{definition.name}</h3>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-desk-muted">{definition.description}</p>
+        </div>
+        <ActionButton icon={Plus} onClick={() => run(() => invokeManager("manager.addWidget", { widgetType: definition.widgetType, sizePresetId: definition.defaultSizePresetId }), `Added ${definition.name}.`)}>Add to desktop</ActionButton>
+      </div>
+      <div className="mt-5 grid gap-4 lg:grid-cols-2">
+        <section className="rounded-lg border border-desk-line bg-slate-50 p-4">
+          <h4 className="mb-3 text-sm font-bold">Size presets</h4>
+          <div className="grid gap-2">
+            {definition.sizePresets.map((preset) => (
+              <div className="flex items-center justify-between rounded-md bg-white px-3 py-2 text-sm" key={preset.id}>
+                <span className="font-bold">{preset.displayName}</span>
+                <span className="text-desk-muted">{preset.width}x{preset.height}</span>
+              </div>
+            ))}
           </div>
         </section>
-      ))}
+        <section className="rounded-lg border border-desk-line bg-slate-50 p-4">
+          <h4 className="mb-3 text-sm font-bold">Definition details</h4>
+          <InfoRow label="Widget type" value={definition.widgetType} />
+          <InfoRow label="Interaction" value={definition.interactionLabel} />
+          <InfoRow label="Permissions" value={definition.permissions.length ? definition.permissions.join(", ") : "None"} />
+        </section>
+      </div>
     </section>
   );
 }
 
-function WidgetCardView({ card, run }: { card: WidgetCard; run: RunFn }) {
+function Themes({ state, run }: { state: ManagerState; run: RunFn }) {
   return (
-    <article className="grid min-h-48 gap-3 rounded-xl border border-desk-line bg-white p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-base font-bold">{card.name}</h3>
-          <p className="mt-1 text-sm text-desk-muted">{card.packageName}</p>
-        </div>
-        <Plus className="text-desk-accent" size={18} />
-      </div>
-      <p className="text-sm leading-6 text-desk-muted">{card.description}</p>
-      <small className="text-desk-muted">{card.recommendedSize} / {card.interactionLabel}</small>
-      <ActionButton icon={Plus} onClick={() => run(() => invokeManager("manager.addWidget", { widgetType: card.widgetType, renderer: card.defaultRenderer }), `Added ${card.name}.`)}>
-        Add to desktop
-      </ActionButton>
-    </article>
+    <section className="rounded-lg border border-desk-line bg-white p-5">
+      <SectionHeader icon={Paintbrush} title="Package Themes" subtitle="Themes are grouped by owning package. There is no global theme list." />
+      <PackageSummary state={state} run={run} />
+    </section>
   );
 }
 
 function Developer({ state }: { state: ManagerState }) {
   return (
-    <section>
-      <PageTitle title="Developer Diagnostics" subtitle="Raw runtime details are preserved here, away from the default user flow." />
-      <div className="rounded-xl border border-desk-line bg-white p-5">
-        <div className="flex items-center gap-2 text-sm font-bold"><FolderOpen size={16} /> Config</div>
-        <code className="mt-2 block break-all rounded-lg bg-slate-50 p-3 text-xs text-slate-700">{state.developer.configDirectory}</code>
+    <section className="grid gap-4">
+      <div className="rounded-lg border border-desk-line bg-white p-5">
+        <SectionHeader icon={Bug} title="Developer Diagnostics" subtitle="Raw runtime details stay here, away from normal user flows." />
+        <code className="mt-4 block break-all rounded-lg bg-slate-50 p-3 text-xs text-slate-700">{state.developer.configDirectory}</code>
       </div>
-      <div className="mt-4 overflow-hidden rounded-xl border border-desk-line bg-white">
+      <div className="overflow-hidden rounded-lg border border-desk-line bg-white">
         <table className="w-full border-collapse text-left text-sm">
           <thead className="bg-slate-50 text-slate-700">
-            <tr><th className="p-3">InstanceId</th><th className="p-3">Type</th><th className="p-3">Renderer</th><th className="p-3">Enabled</th><th className="p-3">Interaction</th><th className="p-3">Bounds</th></tr>
+            <tr><th className="p-3">InstanceId</th><th className="p-3">Type</th><th className="p-3">Renderer</th><th className="p-3">Enabled</th><th className="p-3">Interaction</th><th className="p-3">Raw bounds</th></tr>
           </thead>
           <tbody>
             {state.developer.runningWidgets.map((widget) => (
@@ -417,11 +414,12 @@ function Developer({ state }: { state: ManagerState }) {
   );
 }
 
-function PageTitle({ title, subtitle }: { title: string; subtitle: string }) {
+function StatusTile({ label, value, icon: Icon }: { label: string; value: string | number; icon: IconType }) {
   return (
-    <div className="mb-3">
-      <h2 className="text-2xl font-bold tracking-normal">{title}</h2>
-      <p className="mt-1 text-sm leading-6 text-desk-muted">{subtitle}</p>
+    <div className="rounded-lg border border-desk-line bg-slate-50 p-4">
+      <Icon className="mb-3 text-desk-accent" size={18} />
+      <strong className="block text-lg">{value}</strong>
+      <span className="text-xs font-bold text-desk-muted">{label}</span>
     </div>
   );
 }
@@ -432,25 +430,17 @@ function SectionHeader({ icon: Icon, title, subtitle }: { icon: IconType; title:
       <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-desk-accent">
         <Icon size={18} />
       </div>
-      <h2 className="text-lg font-bold">{title}</h2>
+      <h3 className="text-lg font-bold">{title}</h3>
       <p className="mt-1 text-sm leading-6 text-desk-muted">{subtitle}</p>
     </div>
   );
 }
 
-function ActionButton({ children, disabled, danger, icon: Icon, onClick }: {
-  children: React.ReactNode;
-  disabled?: boolean;
-  danger?: boolean;
-  icon: IconType;
-  onClick: () => void;
-}) {
+function ActionButton({ children, disabled, danger, icon: Icon, onClick }: { children: React.ReactNode; disabled?: boolean; danger?: boolean; icon: IconType; onClick: () => void }) {
   return (
     <button
       className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-bold transition disabled:cursor-default disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 ${
-        danger
-          ? "border-red-700 bg-red-700 text-white hover:bg-red-800"
-          : "border-slate-300 bg-white text-desk-ink hover:border-slate-400 hover:bg-slate-50"
+        danger ? "border-red-700 bg-red-700 text-white hover:bg-red-800" : "border-slate-300 bg-white text-desk-ink hover:border-slate-400 hover:bg-slate-50"
       }`}
       disabled={disabled}
       onClick={onClick}
@@ -458,15 +448,6 @@ function ActionButton({ children, disabled, danger, icon: Icon, onClick }: {
       <Icon size={16} />
       {children}
     </button>
-  );
-}
-
-function Field({ label, value, onChange }: { label: string; value: number; onChange: (value: string) => void }) {
-  return (
-    <label className="grid gap-1 text-sm font-bold text-slate-700">
-      {label}
-      <input className="h-10 rounded-lg border border-slate-300 bg-white px-3 font-normal" value={value} type="number" onChange={(event) => onChange(event.target.value)} />
-    </label>
   );
 }
 
@@ -479,17 +460,22 @@ function Chip({ children, icon: Icon }: { children: React.ReactNode; icon: IconT
   );
 }
 
-function groupBy<T>(items: T[], key: (item: T) => string): Record<string, T[]> {
-  return items.reduce<Record<string, T[]>>((groups, item) => {
-    const name = key(item);
-    groups[name] ??= [];
-    groups[name].push(item);
-    return groups;
-  }, {});
+function Banner({ children, tone }: { children: React.ReactNode; tone: "success" | "error" }) {
+  return (
+    <div className={`mb-3 rounded-lg border px-3 py-2 text-sm font-semibold ${tone === "success" ? "border-teal-200 bg-teal-50 text-teal-900" : "border-red-200 bg-red-50 text-red-900"}`}>
+      {children}
+    </div>
+  );
 }
 
-type RunFn = <T>(action: () => Promise<T>, message: string) => Promise<void>;
-type IconType = React.ComponentType<{ size?: number; className?: string; strokeWidth?: number }>;
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-4 border-t border-desk-line py-2 text-sm first:border-t-0">
+      <span className="font-bold text-slate-700">{label}</span>
+      <span className="text-right text-desk-muted">{value}</span>
+    </div>
+  );
+}
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -173,6 +173,20 @@ public sealed class ManagerBridge
             case "manager.updateDesktopWidget":
                 await UpdateDesktopWidgetAsync(parameters);
                 return BuildState();
+            case "manager.switchSizePreset":
+                await SwitchSizePresetAsync(parameters);
+                return BuildState();
+            case "manager.updatePlacement":
+                await UpdatePlacementAsync(parameters);
+                return BuildState();
+            case "manager.setLayoutLocked":
+                return BuildState();
+            case "manager.resetDesktopPositions":
+                await _host.ReloadLayoutAsync();
+                return BuildState();
+            case "manager.restoreDefaultLayout":
+                await _host.ReloadLayoutAsync();
+                return BuildState();
             case "manager.updateWidgetSettings":
                 await _host.UpdateWidgetSettingsAsync(
                     RequireString(parameters, "instanceId"),
@@ -191,6 +205,32 @@ public sealed class ManagerBridge
         var widgetLibrary = ManagerPresentation.BuildWidgetLibrary(definitions);
         var themePackages = ManagerPresentation.BuildThemePackages(_host.GetInstalledThemeIds(), _host.CurrentThemeId, definitions);
         var webCount = desktopWidgets.Count(row => row.Source.Renderer.Equals("webview2", StringComparison.OrdinalIgnoreCase));
+        var packageTree = widgetLibrary
+            .GroupBy(card => new { card.PackageName })
+            .Select(package => new
+            {
+                packageId = ManagerPresentation.BuiltInPackageId,
+                packageName = package.Key.PackageName,
+                description = "Built-in WidgetDesk skin package for core desktop widgets.",
+                categories = package
+                    .GroupBy(card => card.GroupName)
+                    .OrderBy(group => group.Key)
+                    .Select(group => new
+                    {
+                        categoryId = ToId(group.Key),
+                        categoryName = group.Key,
+                        widgets = group.Select(card => new
+                        {
+                            card.WidgetType,
+                            card.Name,
+                            card.Description,
+                            card.DefaultSizePresetId,
+                            card.SizePresets,
+                            card.InteractionLabel,
+                            card.Permissions
+                        })
+                    })
+            });
 
         return new
         {
@@ -204,6 +244,14 @@ public sealed class ManagerBridge
                 availableWidgetCount = widgetLibrary.Count,
                 dataStatus = "Running",
                 configDirectory = _host.ConfigDirectory
+            },
+            packageTree,
+            desktopLayout = new
+            {
+                editMode = _host.IsEditMode,
+                layoutLocked = !_host.IsEditMode,
+                autoSaveState = "Idle",
+                lastSavedAt = ""
             },
             themePackages = themePackages.Select(package => new
             {
@@ -237,6 +285,45 @@ public sealed class ManagerBridge
                 renderer = row.Source.Renderer,
                 interactionMode = row.Source.InteractionMode,
                 bounds = row.Source.Bounds,
+                placement = new
+                {
+                    anchor = "TopLeft",
+                    offsetX = row.Source.Bounds.X,
+                    offsetY = row.Source.Bounds.Y
+                },
+                selectedSizePresetId = SelectSizePresetId(row.Source, definitions),
+                selectedSizePresetName = SelectSizePresetName(row.Source, definitions),
+                availableSizePresets = GetSizePresets(row.Source, definitions),
+                settings = _host.GetWidgetSettings(row.InstanceId)
+            }),
+            runningWidgets = desktopWidgets.Select(row => new
+            {
+                row.InstanceId,
+                row.WidgetType,
+                row.Name,
+                packageId = ManagerPresentation.BuiltInPackageId,
+                row.PackageName,
+                row.GroupName,
+                row.StateLabel,
+                row.InteractionLabel,
+                row.LockLabel,
+                row.SizeLabel,
+                row.PositionLabel,
+                enabled = row.Source.Enabled,
+                locked = row.Source.Locked,
+                renderer = row.Source.Renderer,
+                interactionMode = row.Source.InteractionMode,
+                bounds = row.Source.Bounds,
+                placement = new
+                {
+                    anchor = "TopLeft",
+                    offsetX = row.Source.Bounds.X,
+                    offsetY = row.Source.Bounds.Y
+                },
+                selectedSizePresetId = SelectSizePresetId(row.Source, definitions),
+                selectedSizePresetName = SelectSizePresetName(row.Source, definitions),
+                availableSizePresets = GetSizePresets(row.Source, definitions),
+                runtimeHealth = row.Source.Enabled ? "Running" : "Disabled",
                 settings = _host.GetWidgetSettings(row.InstanceId)
             }),
             widgetLibrary = widgetLibrary.Select(card => new
@@ -248,6 +335,8 @@ public sealed class ManagerBridge
                 card.Description,
                 card.DefaultRenderer,
                 card.RecommendedSize,
+                card.DefaultSizePresetId,
+                card.SizePresets,
                 card.InteractionLabel,
                 card.Permissions
             }),
@@ -289,6 +378,50 @@ public sealed class ManagerBridge
         {
             await _host.SetWidgetEnabledAsync(RequireString(parameters, "instanceId"), enabled);
         }
+    }
+
+    private async Task SwitchSizePresetAsync(JsonObject? parameters)
+    {
+        var instanceId = RequireString(parameters, "instanceId");
+        var sizePresetId = RequireString(parameters, "sizePresetId");
+        var item = _host.GetLayoutItems().FirstOrDefault(widget => widget.InstanceId.Equals(instanceId, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException($"Unknown widget instance '{instanceId}'.");
+        var definitions = _host.GetWidgetDefinitions();
+        var presets = GetSizePresets(item, definitions);
+        var preset = presets.FirstOrDefault(candidate => candidate.Id.Equals(sizePresetId, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException($"Unknown size preset '{sizePresetId}'.");
+
+        await _host.UpdateWidgetLayoutAsync(
+            instanceId,
+            new WidgetBounds
+            {
+                X = item.Bounds.X,
+                Y = item.Bounds.Y,
+                Width = preset.Width,
+                Height = preset.Height
+            },
+            item.InteractionMode,
+            item.Locked);
+    }
+
+    private async Task UpdatePlacementAsync(JsonObject? parameters)
+    {
+        var instanceId = RequireString(parameters, "instanceId");
+        var placement = RequireObject(parameters, "placement");
+        var item = _host.GetLayoutItems().FirstOrDefault(widget => widget.InstanceId.Equals(instanceId, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException($"Unknown widget instance '{instanceId}'.");
+
+        await _host.UpdateWidgetLayoutAsync(
+            instanceId,
+            new WidgetBounds
+            {
+                X = RequireDouble(placement, "offsetX"),
+                Y = RequireDouble(placement, "offsetY"),
+                Width = item.Bounds.Width,
+                Height = item.Bounds.Height
+            },
+            item.InteractionMode,
+            item.Locked);
     }
 
     private static string RequireString(JsonObject? parameters, string name)
@@ -361,5 +494,31 @@ public sealed class ManagerBridge
         }
 
         throw new InvalidOperationException($"Missing required object parameter '{name}'.");
+    }
+
+    private static IReadOnlyList<ManagerSizePreset> GetSizePresets(LayoutWidgetItem item, IReadOnlyDictionary<string, WidgetDefinition> definitions)
+    {
+        return definitions.TryGetValue(item.WidgetType, out var definition)
+            ? ManagerPresentation.BuildSizePresets(definition.DefaultSize)
+            : ManagerPresentation.BuildSizePresets(new System.Windows.Size(item.Bounds.Width, item.Bounds.Height));
+    }
+
+    private static string SelectSizePresetId(LayoutWidgetItem item, IReadOnlyDictionary<string, WidgetDefinition> definitions)
+    {
+        var presets = GetSizePresets(item, definitions);
+        return presets
+            .OrderBy(preset => Math.Abs(preset.Width - item.Bounds.Width) + Math.Abs(preset.Height - item.Bounds.Height))
+            .FirstOrDefault()?.Id ?? "medium";
+    }
+
+    private static string SelectSizePresetName(LayoutWidgetItem item, IReadOnlyDictionary<string, WidgetDefinition> definitions)
+    {
+        var selectedId = SelectSizePresetId(item, definitions);
+        return GetSizePresets(item, definitions).FirstOrDefault(preset => preset.Id == selectedId)?.DisplayName ?? "Medium";
+    }
+
+    private static string ToId(string value)
+    {
+        return value.Trim().ToLowerInvariant().Replace(" ", "-");
     }
 }
