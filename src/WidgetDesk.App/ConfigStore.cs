@@ -28,6 +28,7 @@ public sealed class ConfigStore : IDisposable
 
         AppSettings = LoadAppSettings();
         _layout = LoadLayoutDocument();
+        NormalizeLayoutDocument(_layout);
 
         _saveTimer = new DispatcherTimer(DispatcherPriority.Background, dispatcher)
         {
@@ -125,6 +126,7 @@ public sealed class ConfigStore : IDisposable
         }
 
         item.Bounds = WidgetBounds.FromRect(bounds);
+        item.Placement = PlacementFromBounds(item.Bounds);
         ScheduleLayoutSave();
     }
 
@@ -321,6 +323,7 @@ public sealed class ConfigStore : IDisposable
                     Width = item.Bounds.Width,
                     Height = item.Bounds.Height
                 };
+                item.Placement = defaultItem.Placement ?? PlacementFromBounds(defaultItem.Bounds);
             }
         }
 
@@ -468,6 +471,7 @@ public sealed class ConfigStore : IDisposable
     {
         if (TryReadLayoutDocument(out var document))
         {
+            NormalizeLayoutDocument(document);
             return document;
         }
 
@@ -480,6 +484,7 @@ public sealed class ConfigStore : IDisposable
         {
             document = JsonSerializer.Deserialize(File.ReadAllText(LayoutPath), WidgetDeskJsonContext.Default.LayoutDocument) ?? CreateDefaultLayout();
             ValidateLayoutDocument(document);
+            NormalizeLayoutDocument(document);
             return true;
         }
         catch
@@ -709,13 +714,40 @@ public sealed class ConfigStore : IDisposable
     {
         Widgets =
         [
-            new LayoutWidgetItem { InstanceId = "clock-main", WidgetType = "core.clock", Renderer = "wpf", ThemeId = "macos-glass", Bounds = new WidgetBounds { X = 80, Y = 80, Width = 320, Height = 150 }, InteractionMode = "Passive", SettingsRef = "widgets/clock-main.json" },
-            new LayoutWidgetItem { InstanceId = "performance-main", WidgetType = "core.performance", Renderer = "wpf", ThemeId = "macos-glass", Bounds = new WidgetBounds { X = 430, Y = 80, Width = 280, Height = 180 }, InteractionMode = "Passive", SettingsRef = "widgets/performance-main.json" },
-            new LayoutWidgetItem { InstanceId = "launcher-main", WidgetType = "core.launcher", Renderer = "wpf", ThemeId = "macos-glass", Bounds = new WidgetBounds { X = 80, Y = 260, Width = 320, Height = 120 }, InteractionMode = "Interactive", SettingsRef = "widgets/launcher-main.json" },
-            new LayoutWidgetItem { InstanceId = "weather-main", WidgetType = "core.weather", Renderer = "webview2", ThemeId = "macos-glass", Bounds = new WidgetBounds { X = 430, Y = 290, Width = 360, Height = 220 }, InteractionMode = "Passive", SettingsRef = "widgets/weather-main.json" },
-            new LayoutWidgetItem { InstanceId = "calendar-main", WidgetType = "core.calendar", Renderer = "wpf", ThemeId = "macos-glass", Bounds = new WidgetBounds { X = 820, Y = 80, Width = 360, Height = 340 }, InteractionMode = "Interactive", SettingsRef = "widgets/calendar-main.json" }
+            DefaultLayoutItem("clock-main", "core.clock", "wpf", "macos-glass", 80, 80, 320, 150, "Passive", "widgets/clock-main.json"),
+            DefaultLayoutItem("performance-main", "core.performance", "wpf", "macos-glass", 430, 80, 280, 180, "Passive", "widgets/performance-main.json"),
+            DefaultLayoutItem("launcher-main", "core.launcher", "wpf", "macos-glass", 80, 260, 320, 120, "Interactive", "widgets/launcher-main.json"),
+            DefaultLayoutItem("weather-main", "core.weather", "webview2", "macos-glass", 430, 290, 360, 220, "Passive", "widgets/weather-main.json"),
+            DefaultLayoutItem("calendar-main", "core.calendar", "wpf", "macos-glass", 820, 80, 360, 340, "Interactive", "widgets/calendar-main.json")
         ]
     };
+
+    private static LayoutWidgetItem DefaultLayoutItem(
+        string instanceId,
+        string widgetType,
+        string renderer,
+        string themeId,
+        double x,
+        double y,
+        double width,
+        double height,
+        string interactionMode,
+        string settingsRef)
+    {
+        var bounds = new WidgetBounds { X = x, Y = y, Width = width, Height = height };
+        return new LayoutWidgetItem
+        {
+            InstanceId = instanceId,
+            WidgetType = widgetType,
+            Renderer = renderer,
+            ThemeId = themeId,
+            Bounds = bounds,
+            SelectedSizePresetId = "medium",
+            Placement = PlacementFromBounds(bounds),
+            InteractionMode = interactionMode,
+            SettingsRef = settingsRef
+        };
+    }
 
     private static void WriteIfMissing(string path, string content)
     {
@@ -735,6 +767,73 @@ public sealed class ConfigStore : IDisposable
         File.WriteAllText(temp, content, Encoding.UTF8);
         File.Copy(temp, path, true);
         File.Delete(temp);
+    }
+
+    private void NormalizeLayoutDocument(LayoutDocument document)
+    {
+        var catalog = LoadPackageCatalog();
+        foreach (var item in document.Widgets)
+        {
+            item.Placement ??= PlacementFromBounds(item.Bounds);
+
+            if (string.IsNullOrWhiteSpace(item.Placement.Anchor))
+            {
+                item.Placement.Anchor = "TopLeft";
+            }
+
+            if (string.IsNullOrWhiteSpace(item.SelectedSizePresetId))
+            {
+                item.SelectedSizePresetId = SelectSizePresetId(item, catalog);
+            }
+
+            ApplyLayoutContractToBounds(item, catalog);
+        }
+    }
+
+    private static void ApplyLayoutContractToBounds(LayoutWidgetItem item, PackageCatalog catalog)
+    {
+        if (item.Placement is not null)
+        {
+            item.Bounds.X = Math.Round(item.Placement.OffsetX);
+            item.Bounds.Y = Math.Round(item.Placement.OffsetY);
+        }
+
+        if (catalog.WidgetDefinitions.TryGetValue(item.WidgetType, out var definition))
+        {
+            var preset = definition.SizePresets.FirstOrDefault(candidate =>
+                candidate.Id.Equals(item.SelectedSizePresetId, StringComparison.OrdinalIgnoreCase));
+            if (preset is not null)
+            {
+                item.Bounds.Width = preset.Width;
+                item.Bounds.Height = preset.Height;
+            }
+        }
+    }
+
+    private static WidgetPlacement PlacementFromBounds(WidgetBounds bounds) => new()
+    {
+        Anchor = "TopLeft",
+        OffsetX = Math.Round(bounds.X),
+        OffsetY = Math.Round(bounds.Y)
+    };
+
+    private static string SelectSizePresetId(LayoutWidgetItem item, PackageCatalog catalog)
+    {
+        if (!catalog.WidgetDefinitions.TryGetValue(item.WidgetType, out var definition) ||
+            definition.SizePresets.Count == 0)
+        {
+            return string.IsNullOrWhiteSpace(item.SelectedSizePresetId) ? "medium" : item.SelectedSizePresetId;
+        }
+
+        if (!string.IsNullOrWhiteSpace(item.SelectedSizePresetId) &&
+            definition.SizePresets.Any(candidate => candidate.Id.Equals(item.SelectedSizePresetId, StringComparison.OrdinalIgnoreCase)))
+        {
+            return item.SelectedSizePresetId;
+        }
+
+        return definition.SizePresets
+            .OrderBy(candidate => Math.Abs(candidate.Width - item.Bounds.Width) + Math.Abs(candidate.Height - item.Bounds.Height))
+            .FirstOrDefault()?.Id ?? definition.DefaultSizePresetId;
     }
 
     /// <summary>Generates a unique instance ID for the given prefix by scanning existing layout items.</summary>
@@ -824,7 +923,7 @@ public sealed class ConfigStore : IDisposable
         SaveLayoutImmediately();
     }
 
-    public string AddWidgetInstance(string widgetType, string renderer, string themeId = "")
+    public string AddWidgetInstance(string widgetType, string renderer, string themeId = "", string sizePresetId = "")
     {
         var prefix = widgetType.Replace("core.", "");
         var instanceId = GenerateUniqueInstanceId(prefix);
@@ -845,12 +944,23 @@ public sealed class ConfigStore : IDisposable
         var bounds = GetDefaultBounds(widgetType);
         if (manifest is not null)
         {
+            if (string.IsNullOrWhiteSpace(sizePresetId))
+            {
+                sizePresetId = manifest.DefaultSizePresetId;
+            }
+
             var preset = manifest.SizePresets.FirstOrDefault(p =>
-                string.Equals(p.Id, manifest.DefaultSizePresetId, StringComparison.OrdinalIgnoreCase));
+                string.Equals(p.Id, sizePresetId, StringComparison.OrdinalIgnoreCase));
             if (preset is not null)
             {
                 bounds = new WidgetBounds { X = bounds.X, Y = bounds.Y, Width = preset.Width, Height = preset.Height };
+                sizePresetId = preset.Id;
             }
+        }
+
+        if (string.IsNullOrWhiteSpace(sizePresetId))
+        {
+            sizePresetId = "medium";
         }
 
         if (string.IsNullOrWhiteSpace(themeId))
@@ -887,6 +997,8 @@ public sealed class ConfigStore : IDisposable
             Renderer = renderer,
             Enabled = true,
             Bounds = bounds,
+            SelectedSizePresetId = sizePresetId,
+            Placement = PlacementFromBounds(bounds),
             ThemeId = themeId,
             InteractionMode = interactionMode,
             SettingsRef = settingsRef
@@ -930,8 +1042,57 @@ public sealed class ConfigStore : IDisposable
         }
 
         item.Bounds = bounds;
+        item.Placement = PlacementFromBounds(bounds);
+        item.SelectedSizePresetId = SelectSizePresetId(item, LoadPackageCatalog());
+        ApplyLayoutContractToBounds(item, LoadPackageCatalog());
         item.InteractionMode = interactionMode;
         item.Locked = locked;
+        SaveLayoutImmediately();
+    }
+
+    public void SwitchWidgetSizePreset(string instanceId, string sizePresetId)
+    {
+        var item = _layout.Widgets.FirstOrDefault(w => w.InstanceId == instanceId);
+        if (item is null)
+        {
+            return;
+        }
+
+        var catalog = LoadPackageCatalog();
+        if (catalog.WidgetDefinitions.TryGetValue(item.WidgetType, out var definition))
+        {
+            var preset = definition.SizePresets.FirstOrDefault(candidate =>
+                candidate.Id.Equals(sizePresetId, StringComparison.OrdinalIgnoreCase));
+            if (preset is not null)
+            {
+                item.SelectedSizePresetId = preset.Id;
+                item.Bounds.Width = preset.Width;
+                item.Bounds.Height = preset.Height;
+            }
+        }
+        else
+        {
+            item.SelectedSizePresetId = sizePresetId;
+        }
+
+        SaveLayoutImmediately();
+    }
+
+    public void UpdateWidgetPlacement(string instanceId, WidgetPlacement placement)
+    {
+        var item = _layout.Widgets.FirstOrDefault(w => w.InstanceId == instanceId);
+        if (item is null)
+        {
+            return;
+        }
+
+        item.Placement = new WidgetPlacement
+        {
+            Anchor = string.IsNullOrWhiteSpace(placement.Anchor) ? "TopLeft" : placement.Anchor,
+            OffsetX = Math.Round(placement.OffsetX),
+            OffsetY = Math.Round(placement.OffsetY)
+        };
+        ApplyLayoutContractToBounds(item, LoadPackageCatalog());
         SaveLayoutImmediately();
     }
 

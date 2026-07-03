@@ -2,7 +2,8 @@
 
 These are tracer-bullet slices. Each issue should leave the app more demoable than before.
 
-Current implementation status: all nine slices have an initial working implementation in `src/WidgetDesk.App`.
+Current implementation status: all nine original runtime slices have an initial working implementation in `src/WidgetDesk.App`.
+The active follow-up is Stage 14 UI and documentation cleanup after the layout contract landed: normal Manager UI should continue hiding raw bounds and should keep Manager light/dark mode separate from desktop widget package themes.
 
 ## 1. Create The Multi-Window Runtime Spike
 
@@ -252,7 +253,13 @@ This issue should clarify the relationship between packages and themes: themes a
 - [x] Manager Desktop Widgets show the widget's source package from PackageCatalog.
 - [x] Manager Themes page groups themes by package.
 - [x] Existing smoke commands still pass.
-- [ ] Add tests for package catalog registration, widget grouping, and package theme metadata.
+- [x] Add tests for package catalog registration, widget grouping, and package theme metadata.
+
+Current implementation status:
+
+- `PackageCatalog` registration and package-owned theme metadata are covered by `CoreRuntimeTests`.
+- `widgetdesk-core` is the canonical built-in package id.
+- Package default themes are stored separately from the Manager/global theme and affect future widget instances without rewriting existing instance themes.
 
 ## Suggested implementation notes
 
@@ -350,30 +357,38 @@ ManagerState
 
 ## Acceptance criteria
 
-- [ ] Extend `WidgetDefinition` with author-defined size presets.
-- [ ] Ensure every widget has at least one size preset.
-- [ ] Add `defaultSizePresetId` and validate that it references an existing preset.
-- [ ] Store selected size preset on each Widget Instance or layout item.
+- [x] Extend `WidgetDefinition` with author-defined size presets.
+- [x] Ensure every widget has at least one size preset.
+- [x] Add `defaultSizePresetId` and validate that it references an existing preset.
+- [x] Store selected size preset on each Widget Instance or layout item.
 - [ ] Remove free width and height editing from normal Manager UI.
-- [ ] Allow users to switch size preset in Running Widgets instance configuration.
-- [ ] Store placement as anchor + offset for each instance.
-- [ ] Migrate or derive anchor + offset from existing absolute bounds.
-- [ ] Runtime derives actual window bounds from selected size preset plus placement.
-- [ ] Continue automatic layout save after user placement.
-- [ ] Add Widget Library package tree: package -> optional category/group -> widget definition.
-- [ ] Clicking a library widget shows Widget Definition details, not running instance configuration.
-- [ ] Add or rename Running Widgets page for concrete instance management.
-- [ ] Add Desktop Layout page for restore defaults, reset positions, auto-save visibility, and optional reload diagnostics.
-- [ ] Do not add named layout profiles or complex layout scheme management.
-- [ ] Update ManagerBridge state with `packageTree`, `runningWidgets`, and `desktopLayout`.
-- [ ] Add or update ManagerBridge commands for `manager.addWidget`, `manager.switchSizePreset`, `manager.updatePlacement`, `manager.setWidgetLocked`, `manager.setAllWidgetsLocked`, `manager.resetDesktopPositions`, and `manager.restoreDefaultLayout`.
+- [x] Allow users to switch size preset in Running Widgets instance configuration.
+- [x] Store placement as anchor + offset for each instance.
+- [x] Migrate or derive anchor + offset from existing absolute bounds.
+- [x] Runtime derives actual window bounds from selected size preset plus placement.
+- [x] Continue automatic layout save after user placement.
+- [x] Add Widget Library package tree: package -> optional category/group -> widget definition.
+- [x] Clicking a library widget shows Widget Definition details, not running instance configuration.
+- [x] Add or rename Running Widgets page for concrete instance management.
+- [x] Add Desktop Layout page for restore defaults, reset positions, auto-save visibility, and optional reload diagnostics.
+- [x] Do not add named layout profiles or complex layout scheme management.
+- [x] Update ManagerBridge state with `packageTree`, `runningWidgets`, and `desktopLayout`.
+- [x] Add or update ManagerBridge commands for `manager.addWidget`, `manager.switchSizePreset`, `manager.updatePlacement`, `manager.setWidgetLocked`, `manager.setAllWidgetsLocked`, `manager.resetDesktopPositions`, and `manager.restoreDefaultLayout`.
 - [x] Add package-owned theme state: package default theme, widget definition default theme, and widget instance theme.
 - [x] Add `manager.switchInstanceTheme` for changing an existing instance's package theme.
 - [x] Add `manager.setPackageDefaultTheme` and ensure it affects only future instances.
 - [x] Ensure `manager.addWidget` accepts an optional `themeId` chosen before adding.
 - [ ] Keep Manager UI light/dark mode separate from desktop widget package themes.
 - [ ] Keep raw bounds visible only in Developer diagnostics.
-- [ ] Existing smoke commands and tests still pass.
+- [x] Existing smoke commands and tests still pass.
+
+Current implementation status:
+
+- `layout.json` now persists `selectedSizePresetId` and `placement` alongside legacy `bounds`; runtime bounds are normalized from the selected size preset and placement for compatibility with existing window code.
+- Legacy layouts without `selectedSizePresetId` or `placement` are normalized from existing bounds during load.
+- `manager.addWidget` accepts `sizePresetId`, `manager.switchSizePreset` writes the selected preset, and `manager.updatePlacement` writes anchor plus offset.
+- Default source layout and inline first-run fallback layout include `selectedSizePresetId` and `placement`.
+- Verified with `dotnet build WidgetDesk.slnx`, `dotnet test tests\WidgetDesk.Tests\WidgetDesk.Tests.csproj`, `npm run build`, and packaged `--smoke-mvp-package`.
 
 ## Suggested implementation notes
 

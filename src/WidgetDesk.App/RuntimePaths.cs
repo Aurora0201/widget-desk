@@ -311,11 +311,36 @@ max_web_widgets = 5
     {
         Widgets =
         [
-            new LayoutWidgetItem { InstanceId = "clock-main", WidgetType = "core.clock", Renderer = "wpf", Bounds = new WidgetBounds { X = 80, Y = 80, Width = 320, Height = 150 }, InteractionMode = "Passive", SettingsRef = "widgets/clock-main.json" },
-            new LayoutWidgetItem { InstanceId = "performance-main", WidgetType = "core.performance", Renderer = "wpf", Bounds = new WidgetBounds { X = 430, Y = 80, Width = 280, Height = 180 }, InteractionMode = "Passive", SettingsRef = "widgets/performance-main.json" },
-            new LayoutWidgetItem { InstanceId = "launcher-main", WidgetType = "core.launcher", Renderer = "wpf", Bounds = new WidgetBounds { X = 80, Y = 260, Width = 320, Height = 120 }, InteractionMode = "Interactive", SettingsRef = "widgets/launcher-main.json" },
-            new LayoutWidgetItem { InstanceId = "weather-main", WidgetType = "core.weather", Renderer = "webview2", Bounds = new WidgetBounds { X = 430, Y = 290, Width = 360, Height = 220 }, InteractionMode = "Passive", SettingsRef = "widgets/weather-main.json" },
-            new LayoutWidgetItem { InstanceId = "calendar-main", WidgetType = "core.calendar", Renderer = "wpf", Bounds = new WidgetBounds { X = 820, Y = 80, Width = 360, Height = 340 }, InteractionMode = "Interactive", SettingsRef = "widgets/calendar-main.json" }
+            DefaultLayoutItem("clock-main", "core.clock", "wpf", 80, 80, 320, 150, "Passive", "widgets/clock-main.json"),
+            DefaultLayoutItem("performance-main", "core.performance", "wpf", 430, 80, 280, 180, "Passive", "widgets/performance-main.json"),
+            DefaultLayoutItem("launcher-main", "core.launcher", "wpf", 80, 260, 320, 120, "Interactive", "widgets/launcher-main.json"),
+            DefaultLayoutItem("weather-main", "core.weather", "webview2", 430, 290, 360, 220, "Passive", "widgets/weather-main.json"),
+            DefaultLayoutItem("calendar-main", "core.calendar", "wpf", 820, 80, 360, 340, "Interactive", "widgets/calendar-main.json")
         ]
     };
+
+    private static LayoutWidgetItem DefaultLayoutItem(
+        string instanceId,
+        string widgetType,
+        string renderer,
+        double x,
+        double y,
+        double width,
+        double height,
+        string interactionMode,
+        string settingsRef)
+    {
+        var bounds = new WidgetBounds { X = x, Y = y, Width = width, Height = height };
+        return new LayoutWidgetItem
+        {
+            InstanceId = instanceId,
+            WidgetType = widgetType,
+            Renderer = renderer,
+            Bounds = bounds,
+            SelectedSizePresetId = "medium",
+            Placement = new WidgetPlacement { Anchor = "TopLeft", OffsetX = x, OffsetY = y },
+            InteractionMode = interactionMode,
+            SettingsRef = settingsRef
+        };
+    }
 }

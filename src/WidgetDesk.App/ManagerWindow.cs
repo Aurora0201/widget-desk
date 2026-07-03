@@ -317,7 +317,8 @@ public sealed class ManagerBridge
                 await _host.AddWidgetInstanceAsync(
                     RequireString(parameters, "widgetType"),
                     OptionalString(parameters, "renderer"),
-                    OptionalString(parameters, "themeId"));
+                    OptionalString(parameters, "themeId"),
+                    OptionalString(parameters, "sizePresetId"));
                 return BuildState();
             case "manager.switchInstanceTheme":
                 await _host.SwitchInstanceThemeAsync(
@@ -467,9 +468,9 @@ public sealed class ManagerBridge
                 bounds = row.Source.Bounds,
                 placement = new
                 {
-                    anchor = "TopLeft",
-                    offsetX = row.Source.Bounds.X,
-                    offsetY = row.Source.Bounds.Y
+                    anchor = ResolvePlacement(row.Source).Anchor,
+                    offsetX = ResolvePlacement(row.Source).OffsetX,
+                    offsetY = ResolvePlacement(row.Source).OffsetY
                 },
                 selectedSizePresetId = SelectSizePresetId(row.Source, definitions),
                 selectedSizePresetName = SelectSizePresetName(row.Source, definitions),
@@ -501,9 +502,9 @@ public sealed class ManagerBridge
                 bounds = row.Source.Bounds,
                 placement = new
                 {
-                    anchor = "TopLeft",
-                    offsetX = row.Source.Bounds.X,
-                    offsetY = row.Source.Bounds.Y
+                    anchor = ResolvePlacement(row.Source).Anchor,
+                    offsetX = ResolvePlacement(row.Source).OffsetX,
+                    offsetY = ResolvePlacement(row.Source).OffsetY
                 },
                 selectedSizePresetId = SelectSizePresetId(row.Source, definitions),
                 selectedSizePresetName = SelectSizePresetName(row.Source, definitions),
@@ -761,17 +762,7 @@ public sealed class ManagerBridge
         var preset = presets.FirstOrDefault(candidate => candidate.Id.Equals(sizePresetId, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException($"Unknown size preset '{sizePresetId}'.");
 
-        await _host.UpdateWidgetLayoutAsync(
-            instanceId,
-            new WidgetBounds
-            {
-                X = item.Bounds.X,
-                Y = item.Bounds.Y,
-                Width = preset.Width,
-                Height = preset.Height
-            },
-            item.InteractionMode,
-            item.Locked);
+        await _host.SwitchWidgetSizePresetAsync(instanceId, preset.Id);
     }
 
     private async Task UpdatePlacementAsync(JsonObject? parameters)
@@ -781,17 +772,14 @@ public sealed class ManagerBridge
         var item = _host.GetLayoutItems().FirstOrDefault(widget => widget.InstanceId.Equals(instanceId, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException($"Unknown widget instance '{instanceId}'.");
 
-        await _host.UpdateWidgetLayoutAsync(
+        await _host.UpdateWidgetPlacementAsync(
             instanceId,
-            new WidgetBounds
+            new WidgetPlacement
             {
-                X = RequireDouble(placement, "offsetX"),
-                Y = RequireDouble(placement, "offsetY"),
-                Width = item.Bounds.Width,
-                Height = item.Bounds.Height
-            },
-            item.InteractionMode,
-            item.Locked);
+                Anchor = OptionalString(placement, "anchor", "TopLeft"),
+                OffsetX = RequireDouble(placement, "offsetX"),
+                OffsetY = RequireDouble(placement, "offsetY")
+            });
     }
 
     private static string RequireString(JsonObject? parameters, string name)
@@ -879,6 +867,12 @@ public sealed class ManagerBridge
     private static string SelectSizePresetId(LayoutWidgetItem item, IReadOnlyDictionary<string, WidgetDefinition> definitions)
     {
         var presets = GetSizePresets(item, definitions);
+        if (!string.IsNullOrWhiteSpace(item.SelectedSizePresetId) &&
+            presets.Any(preset => preset.Id.Equals(item.SelectedSizePresetId, StringComparison.OrdinalIgnoreCase)))
+        {
+            return item.SelectedSizePresetId;
+        }
+
         return presets
             .OrderBy(preset => Math.Abs(preset.Width - item.Bounds.Width) + Math.Abs(preset.Height - item.Bounds.Height))
             .FirstOrDefault()?.Id ?? "medium";
@@ -895,6 +889,16 @@ public sealed class ManagerBridge
         return string.IsNullOrWhiteSpace(item.ThemeId)
             ? _host.CurrentThemeId
             : item.ThemeId;
+    }
+
+    private static WidgetPlacement ResolvePlacement(LayoutWidgetItem item)
+    {
+        return item.Placement ?? new WidgetPlacement
+        {
+            Anchor = "TopLeft",
+            OffsetX = item.Bounds.X,
+            OffsetY = item.Bounds.Y
+        };
     }
 
     private static string ToId(string value)

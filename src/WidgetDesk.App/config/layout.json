@@ -13,6 +13,12 @@
         "width": 320,
         "height": 150
       },
+      "selectedSizePresetId": "medium",
+      "placement": {
+        "anchor": "TopLeft",
+        "offsetX": 80,
+        "offsetY": 80
+      },
       "locked": false,
       "interactionMode": "Passive",
       "settingsRef": "widgets/clock-main.json"
@@ -27,6 +33,12 @@
         "y": 80,
         "width": 280,
         "height": 180
+      },
+      "selectedSizePresetId": "medium",
+      "placement": {
+        "anchor": "TopLeft",
+        "offsetX": 430,
+        "offsetY": 80
       },
       "locked": false,
       "interactionMode": "Passive",
@@ -43,6 +55,12 @@
         "width": 320,
         "height": 120
       },
+      "selectedSizePresetId": "medium",
+      "placement": {
+        "anchor": "TopLeft",
+        "offsetX": 80,
+        "offsetY": 260
+      },
       "locked": false,
       "interactionMode": "Interactive",
       "settingsRef": "widgets/launcher-main.json"
@@ -58,6 +76,12 @@
         "width": 360,
         "height": 220
       },
+      "selectedSizePresetId": "medium",
+      "placement": {
+        "anchor": "TopLeft",
+        "offsetX": 430,
+        "offsetY": 290
+      },
       "locked": false,
       "interactionMode": "Passive",
       "settingsRef": "widgets/weather-main.json"
@@ -72,6 +96,12 @@
         "y": 80,
         "width": 360,
         "height": 340
+      },
+      "selectedSizePresetId": "medium",
+      "placement": {
+        "anchor": "TopLeft",
+        "offsetX": 820,
+        "offsetY": 80
       },
       "locked": false,
       "interactionMode": "Interactive",

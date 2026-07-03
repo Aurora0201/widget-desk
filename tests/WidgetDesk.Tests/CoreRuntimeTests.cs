@@ -170,7 +170,12 @@ public sealed class CoreRuntimeTests
         Assert.StartsWith("clock-", instanceId);
 
         var items = config.GetLayoutItems();
-        Assert.Contains(items, item => item.InstanceId == instanceId);
+        var item = items.First(item => item.InstanceId == instanceId);
+        Assert.Equal("medium", item.SelectedSizePresetId);
+        Assert.NotNull(item.Placement);
+        Assert.Equal("TopLeft", item.Placement!.Anchor);
+        Assert.Equal(item.Bounds.X, item.Placement.OffsetX);
+        Assert.Equal(item.Bounds.Y, item.Placement.OffsetY);
 
         var settingsPath = System.IO.Path.Combine(config.WidgetsDirectory, $"{instanceId}.json");
         Assert.True(File.Exists(settingsPath));
@@ -307,8 +312,13 @@ public sealed class CoreRuntimeTests
         var diskItem = diskLayout!.Widgets.First(w => w.InstanceId == instanceId);
         Assert.Equal(150, diskItem.Bounds.X);
         Assert.Equal(250, diskItem.Bounds.Y);
-        Assert.Equal(400, diskItem.Bounds.Width);
-        Assert.Equal(200, diskItem.Bounds.Height);
+        Assert.Equal(320, diskItem.Bounds.Width);
+        Assert.Equal(150, diskItem.Bounds.Height);
+        Assert.Equal("medium", diskItem.SelectedSizePresetId);
+        Assert.NotNull(diskItem.Placement);
+        Assert.Equal("TopLeft", diskItem.Placement!.Anchor);
+        Assert.Equal(150, diskItem.Placement.OffsetX);
+        Assert.Equal(250, diskItem.Placement.OffsetY);
         Assert.Equal("Interactive", diskItem.InteractionMode);
         Assert.True(diskItem.Locked);
 
@@ -318,10 +328,77 @@ public sealed class CoreRuntimeTests
         var memItem = items.First(i => i.InstanceId == instanceId);
         Assert.Equal(150, memItem.Bounds.X);
         Assert.Equal(250, memItem.Bounds.Y);
-        Assert.Equal(400, memItem.Bounds.Width);
-        Assert.Equal(200, memItem.Bounds.Height);
+        Assert.Equal(320, memItem.Bounds.Width);
+        Assert.Equal(150, memItem.Bounds.Height);
+        Assert.Equal("medium", memItem.SelectedSizePresetId);
+        Assert.NotNull(memItem.Placement);
+        Assert.Equal(150, memItem.Placement!.OffsetX);
+        Assert.Equal(250, memItem.Placement.OffsetY);
         Assert.Equal("Interactive", memItem.InteractionMode);
         Assert.True(memItem.Locked);
+    }
+
+    [Fact]
+    public void ConfigStore_NormalizesLegacyBoundsIntoSizePresetAndPlacement()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+
+        var legacyLayout = new LayoutDocument
+        {
+            Widgets =
+            [
+                new LayoutWidgetItem
+                {
+                    InstanceId = "legacy-clock",
+                    WidgetType = "core.clock",
+                    Renderer = "wpf",
+                    Bounds = new WidgetBounds { X = 42, Y = 64, Width = 320, Height = 150 },
+                    InteractionMode = "Passive",
+                    SettingsRef = "widgets/legacy-clock.json"
+                }
+            ]
+        };
+        File.WriteAllText(config.LayoutPath, JsonSerializer.Serialize(legacyLayout, WidgetDeskJsonContext.Default.LayoutDocument));
+
+        Assert.True(config.ReloadLayoutFromDisk());
+        var item = Assert.Single(config.GetLayoutItems());
+        Assert.Equal("medium", item.SelectedSizePresetId);
+        Assert.NotNull(item.Placement);
+        Assert.Equal("TopLeft", item.Placement!.Anchor);
+        Assert.Equal(42, item.Placement.OffsetX);
+        Assert.Equal(64, item.Placement.OffsetY);
+        Assert.Equal(320, item.Bounds.Width);
+        Assert.Equal(150, item.Bounds.Height);
+    }
+
+    [Fact]
+    public void ConfigStore_SwitchSizePresetAndPlacementPersistLayoutContract()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+
+        var instanceId = config.AddWidgetInstance("core.clock", "wpf", sizePresetId: "small");
+        config.UpdateWidgetPlacement(instanceId, new WidgetPlacement { Anchor = "BottomRight", OffsetX = 24, OffsetY = 36 });
+        config.SwitchWidgetSizePreset(instanceId, "medium");
+
+        var item = config.GetLayoutItems().First(widget => widget.InstanceId == instanceId);
+        Assert.Equal("medium", item.SelectedSizePresetId);
+        Assert.NotNull(item.Placement);
+        Assert.Equal("BottomRight", item.Placement!.Anchor);
+        Assert.Equal(24, item.Placement.OffsetX);
+        Assert.Equal(36, item.Placement.OffsetY);
+        Assert.Equal(24, item.Bounds.X);
+        Assert.Equal(36, item.Bounds.Y);
+        Assert.Equal(320, item.Bounds.Width);
+        Assert.Equal(150, item.Bounds.Height);
+
+        config.ReloadLayoutFromDisk();
+        var reloaded = config.GetLayoutItems().First(widget => widget.InstanceId == instanceId);
+        Assert.Equal("medium", reloaded.SelectedSizePresetId);
+        Assert.Equal("BottomRight", reloaded.Placement?.Anchor);
+        Assert.Equal(24, reloaded.Placement?.OffsetX);
+        Assert.Equal(36, reloaded.Placement?.OffsetY);
     }
 
     [Fact]
@@ -340,9 +417,9 @@ public sealed class CoreRuntimeTests
         var items = config.GetLayoutItems();
         Assert.Equal("minimal-solid", config.GetPackageDefaultTheme(ManagerPresentation.BuiltInPackageId));
         Assert.Equal("minimal-solid", items.First(item => item.InstanceId == first).ThemeId);
-        // Second instance gets manifest defaultThemeId, not the package default override.
-        Assert.Equal("macos-glass", items.First(item => item.InstanceId == second).ThemeId);
-        Assert.Equal("minimal-solid", config.AppSettings.Theme);
+        // The package default affects future instances without rewriting existing instance themes.
+        Assert.Equal("minimal-solid", items.First(item => item.InstanceId == second).ThemeId);
+        Assert.Equal("macos-glass", config.AppSettings.Theme);
     }
 
     [Fact]
@@ -600,12 +677,38 @@ public sealed class CoreRuntimeTests
         var packages = ManagerPresentation.BuildThemePackages(["minimal-solid", "macos-glass"], "macos-glass", definitions);
 
         var package = Assert.Single(packages);
-        Assert.Equal("widgetdesk.core", package.PackageId);
+        Assert.Equal("widgetdesk-core", package.PackageId);
         Assert.Equal("System Widgets", package.PackageName);
         Assert.Equal(2, package.WidgetCount);
         Assert.Equal(2, package.Themes.Count);
         Assert.Contains(package.Themes, theme => theme.ThemeId == "macos-glass" && theme.IsCurrent && theme.IsPackageDefault);
         Assert.Contains(package.Themes, theme => theme.ThemeId == "minimal-solid" && !theme.IsCurrent && !theme.IsPackageDefault);
+    }
+
+    [Fact]
+    public void PackageCatalog_LoadsBuiltInPackageMetadataAndThemes()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+
+        var catalog = config.LoadPackageCatalog();
+
+        Assert.Empty(catalog.ValidationErrors);
+        Assert.True(catalog.Packages.TryGetValue("widgetdesk-core", out var package));
+        Assert.Equal("System Widgets", package.DisplayName);
+        Assert.Equal("macos-glass", package.DefaultThemeId);
+        Assert.Contains(package.Categories, category => category.Id == "time-date" && category.DisplayName == "Time And Date");
+
+        Assert.True(catalog.WidgetDefinitions.TryGetValue("core.clock", out var clock));
+        Assert.Equal("widgetdesk-core", clock.PackageId);
+        Assert.Equal("time-date", clock.CategoryId);
+        Assert.Equal("medium", clock.DefaultSizePresetId);
+        Assert.Contains(clock.SizePresets, preset => preset.Id == "medium" && preset.Width == 320 && preset.Height == 150);
+
+        Assert.True(catalog.Themes.TryGetValue("macos-glass", out var theme));
+        Assert.Equal("widgetdesk-core", theme.PackageId);
+        Assert.Contains(catalog.GetThemesForPackage("widgetdesk-core"), candidate => candidate.Id == "minimal-solid");
+        Assert.Equal("macos-glass", catalog.GetDefaultThemeForWidget("core.clock"));
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

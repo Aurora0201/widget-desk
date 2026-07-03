@@ -140,10 +140,19 @@ public sealed class LayoutWidgetItem
     public string Renderer { get; set; } = "";
     public bool Enabled { get; set; } = true;
     public WidgetBounds Bounds { get; set; } = new();
+    public string SelectedSizePresetId { get; set; } = "";
+    public WidgetPlacement? Placement { get; set; }
     public string ThemeId { get; set; } = "";
     public bool Locked { get; set; }
     public string InteractionMode { get; set; } = "Passive";
     public string? SettingsRef { get; set; }
+}
+
+public sealed class WidgetPlacement
+{
+    public string Anchor { get; set; } = "TopLeft";
+    public double OffsetX { get; set; }
+    public double OffsetY { get; set; }
 }
 
 public sealed class WidgetBounds

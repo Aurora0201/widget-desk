@@ -311,6 +311,8 @@ dotnet test tests\WidgetDesk.Tests\WidgetDesk.Tests.csproj
 
 Goal: align Manager and runtime models with package-tree browsing, author-defined size presets, anchor + offset placement, and lightweight desktop layout actions.
 
+Status: layout contract implementation complete. `layout.json` persists `selectedSizePresetId` and `placement`, legacy bounds-only layouts are normalized on load, ManagerBridge writes size preset and placement through task-specific commands, and runtime bounds are derived from the selected size preset plus placement for compatibility with the current WPF window pipeline. Remaining polish is UI audit: keep raw bounds out of normal Manager pages and keep Manager UI light/dark mode separate from desktop widget package themes.
+
 Build:
 
 - WidgetDefinition size preset metadata

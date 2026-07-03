@@ -40,7 +40,6 @@ public sealed class PackageCatalog
             var packageJsonPath = Path.Combine(packageDir, "package.json");
             if (!File.Exists(packageJsonPath))
             {
-                errors.Add($"Skipping directory without package.json: {Path.GetFileName(packageDir)}");
                 continue;
             }
 

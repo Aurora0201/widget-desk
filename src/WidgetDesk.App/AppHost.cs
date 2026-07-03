@@ -235,14 +235,14 @@ public sealed class AppHost : IDisposable
         await _runtime.ReloadLayoutAsync();
     }
 
-    public async Task<string> AddWidgetInstanceAsync(string widgetType, string renderer, string themeId = "")
+    public async Task<string> AddWidgetInstanceAsync(string widgetType, string renderer, string themeId = "", string sizePresetId = "")
     {
         if (_configStore is null || _runtime is null)
         {
             return string.Empty;
         }
 
-        var instanceId = _configStore.AddWidgetInstance(widgetType, renderer, themeId);
+        var instanceId = _configStore.AddWidgetInstance(widgetType, renderer, themeId, sizePresetId);
         await _runtime.ReloadLayoutAsync();
         return instanceId;
     }
@@ -266,6 +266,28 @@ public sealed class AppHost : IDisposable
         }
 
         _configStore.UpdateWidgetLayout(instanceId, bounds, interactionMode, locked);
+        await _runtime.ReloadLayoutAsync();
+    }
+
+    public async Task SwitchWidgetSizePresetAsync(string instanceId, string sizePresetId)
+    {
+        if (_configStore is null || _runtime is null)
+        {
+            return;
+        }
+
+        _configStore.SwitchWidgetSizePreset(instanceId, sizePresetId);
+        await _runtime.ReloadLayoutAsync();
+    }
+
+    public async Task UpdateWidgetPlacementAsync(string instanceId, WidgetPlacement placement)
+    {
+        if (_configStore is null || _runtime is null)
+        {
+            return;
+        }
+
+        _configStore.UpdateWidgetPlacement(instanceId, placement);
         await _runtime.ReloadLayoutAsync();
     }
 
