@@ -33,10 +33,13 @@ public sealed class ManagerWindow : Window
         {
             CaptionHeight = 0,
             ResizeBorderThickness = new Thickness(6),
-            GlassFrameThickness = new Thickness(0),
+            GlassFrameThickness = new Thickness(1),
             CornerRadius = new CornerRadius(0),
             UseAeroCaptionButtons = false
         });
+
+        SourceInitialized += (_, _) => ApplyNativeCornerPreference();
+        StateChanged += (_, _) => ApplyNativeCornerPreference();
 
         Loaded += async (_, _) => await InitializeAsync();
         Closed += (_, _) => _webView.Dispose();
@@ -60,9 +63,25 @@ public sealed class ManagerWindow : Window
     public void ToggleMaximizeWindow() =>
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
+    private void ApplyNativeCornerPreference()
+    {
+        var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var cornerPreference = WindowState == WindowState.Maximized
+            ? NativeMethods.DwmWindowCornerPreference.Default
+            : NativeMethods.DwmWindowCornerPreference.Round;
+        NativeMethods.SetDwmWindowAttribute(handle, NativeMethods.DwmWindowAttribute.WindowCornerPreference, (int)cornerPreference);
+    }
+
     private async Task InitializeAsync()
     {
         await _webView.EnsureCoreWebView2Async();
+        _webView.DefaultBackgroundColor = System.Drawing.Color.White;
+
         var core = _webView.CoreWebView2;
         if (core is null)
         {
@@ -609,9 +628,28 @@ internal static class NativeMethods
     public const int WM_NCLBUTTONDOWN = 0xA1;
     public const int HTCAPTION = 0x2;
 
+    public enum DwmWindowAttribute
+    {
+        WindowCornerPreference = 33
+    }
+
+    public enum DwmWindowCornerPreference
+    {
+        Default = 0,
+        Round = 2
+    }
+
     [DllImport("user32.dll")]
     public static extern bool ReleaseCapture();
 
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
     public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int attributeValue, int attributeSize);
+
+    public static void SetDwmWindowAttribute(IntPtr hwnd, DwmWindowAttribute attribute, int value)
+    {
+        _ = DwmSetWindowAttribute(hwnd, (int)attribute, ref value, sizeof(int));
+    }
 }

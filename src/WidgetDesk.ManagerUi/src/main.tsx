@@ -109,10 +109,10 @@ function App() {
   }
 
   return (
-    <main className="flex h-screen flex-col overflow-hidden bg-desk-bg text-desk-ink">
+    <main className="manager-shell flex h-screen flex-col overflow-hidden bg-desk-bg text-desk-ink">
       <DragBar />
-      <div className="grid w-full max-w-[1440px] flex-1 grid-cols-[236px_minmax(0,1fr)] overflow-hidden">
-        <aside className="overflow-y-auto border-r border-desk-line bg-desk-panel px-4 py-5">
+      <div className="grid w-full flex-1 grid-cols-[236px_minmax(0,1fr)] overflow-hidden">
+        <aside className="manager-scroll overflow-y-auto border-r border-desk-line bg-desk-panel px-4 py-5">
           <div className="mb-6 flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-desk-accent text-white">
               <Sparkles size={20} />
@@ -153,7 +153,7 @@ function App() {
             </div>
           </header>
 
-          <div className="flex-1 overflow-y-auto px-7 py-5">
+          <div className="manager-scroll flex-1 overflow-y-auto px-7 py-5">
             {status && <Banner tone="success">{status}</Banner>}
             {error && <Banner tone="error">{error}</Banner>}
 

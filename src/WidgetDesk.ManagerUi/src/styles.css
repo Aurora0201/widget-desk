@@ -165,3 +165,34 @@ textarea {
     @apply font-sans;
   }
 }
+
+.manager-shell {
+  box-shadow: inset 0 0 0 1px #dbe3ec;
+}
+
+.manager-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #a8b4c3 transparent;
+}
+
+.manager-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.manager-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.manager-scroll::-webkit-scrollbar-thumb {
+  background: #b7c2cf;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+.manager-scroll::-webkit-scrollbar-thumb:hover {
+  background: #8f9dac;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
