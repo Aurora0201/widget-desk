@@ -160,7 +160,16 @@ public sealed class ManagerBridge
             case "manager.addWidget":
                 await _host.AddWidgetInstanceAsync(
                     RequireString(parameters, "widgetType"),
-                    OptionalString(parameters, "renderer"));
+                    OptionalString(parameters, "renderer"),
+                    OptionalString(parameters, "themeId"));
+                return BuildState();
+            case "manager.switchInstanceTheme":
+                await _host.SwitchInstanceThemeAsync(
+                    RequireString(parameters, "instanceId"),
+                    RequireString(parameters, "themeId"));
+                return BuildState();
+            case "manager.setPackageDefaultTheme":
+                await _host.SwitchThemeAsync(RequireString(parameters, "themeId"));
                 return BuildState();
             case "manager.setWidgetEnabled":
                 await _host.SetWidgetEnabledAsync(
@@ -226,6 +235,10 @@ public sealed class ManagerBridge
                             card.Description,
                             card.DefaultSizePresetId,
                             card.SizePresets,
+                            card.DefaultThemeId,
+                            availableThemes = themePackages
+                                .FirstOrDefault(packageTheme => packageTheme.PackageId == ManagerPresentation.BuiltInPackageId)
+                                ?.Themes ?? Array.Empty<ManagerPackageTheme>(),
                             card.InteractionLabel,
                             card.Permissions
                         })
@@ -265,7 +278,8 @@ public sealed class ManagerBridge
                     name = theme.Name,
                     description = theme.Description,
                     accent = theme.Accent,
-                    isCurrent = theme.IsCurrent
+                    isCurrent = theme.IsCurrent,
+                    isPackageDefault = theme.IsPackageDefault
                 })
             }),
             desktopWidgets = desktopWidgets.Select(row => new
@@ -294,6 +308,11 @@ public sealed class ManagerBridge
                 selectedSizePresetId = SelectSizePresetId(row.Source, definitions),
                 selectedSizePresetName = SelectSizePresetName(row.Source, definitions),
                 availableSizePresets = GetSizePresets(row.Source, definitions),
+                selectedThemeId = ResolveThemeId(row.Source),
+                selectedThemeName = ManagerPresentation.GetThemeName(ResolveThemeId(row.Source)),
+                availableThemes = themePackages
+                    .FirstOrDefault(packageTheme => packageTheme.PackageId == ManagerPresentation.BuiltInPackageId)
+                    ?.Themes ?? Array.Empty<ManagerPackageTheme>(),
                 settings = _host.GetWidgetSettings(row.InstanceId)
             }),
             runningWidgets = desktopWidgets.Select(row => new
@@ -323,6 +342,11 @@ public sealed class ManagerBridge
                 selectedSizePresetId = SelectSizePresetId(row.Source, definitions),
                 selectedSizePresetName = SelectSizePresetName(row.Source, definitions),
                 availableSizePresets = GetSizePresets(row.Source, definitions),
+                selectedThemeId = ResolveThemeId(row.Source),
+                selectedThemeName = ManagerPresentation.GetThemeName(ResolveThemeId(row.Source)),
+                availableThemes = themePackages
+                    .FirstOrDefault(packageTheme => packageTheme.PackageId == ManagerPresentation.BuiltInPackageId)
+                    ?.Themes ?? Array.Empty<ManagerPackageTheme>(),
                 runtimeHealth = row.Source.Enabled ? "Running" : "Disabled",
                 settings = _host.GetWidgetSettings(row.InstanceId)
             }),
@@ -337,6 +361,10 @@ public sealed class ManagerBridge
                 card.RecommendedSize,
                 card.DefaultSizePresetId,
                 card.SizePresets,
+                card.DefaultThemeId,
+                availableThemes = themePackages
+                    .FirstOrDefault(packageTheme => packageTheme.PackageId == ManagerPresentation.BuiltInPackageId)
+                    ?.Themes ?? Array.Empty<ManagerPackageTheme>(),
                 card.InteractionLabel,
                 card.Permissions
             }),
@@ -350,6 +378,7 @@ public sealed class ManagerBridge
                     widget.Renderer,
                     widget.Enabled,
                     widget.Locked,
+                    widget.ThemeId,
                     interactionMode = widget.InteractionMode.ToString(),
                     bounds = WidgetBounds.FromRect(widget.Bounds)
                 })
@@ -515,6 +544,13 @@ public sealed class ManagerBridge
     {
         var selectedId = SelectSizePresetId(item, definitions);
         return GetSizePresets(item, definitions).FirstOrDefault(preset => preset.Id == selectedId)?.DisplayName ?? "Medium";
+    }
+
+    private string ResolveThemeId(LayoutWidgetItem item)
+    {
+        return string.IsNullOrWhiteSpace(item.ThemeId)
+            ? _host.CurrentThemeId
+            : item.ThemeId;
     }
 
     private static string ToId(string value)

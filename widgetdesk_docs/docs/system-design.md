@@ -56,6 +56,7 @@ WidgetPackage
   categories[]
   widgetDefinitionIds[]
   themeIds[]
+  defaultThemeId
   assetRefs[]
   dataProviderIds[]
   actionIds[]
@@ -78,6 +79,7 @@ WidgetDefinition
   description
   defaultRenderer
   defaultSizePresetId
+  defaultThemeId
   sizePresets[]
   requiredDataKeys[]
   permissions[]
@@ -103,6 +105,7 @@ WidgetInstance
   locked
   interactionMode
   selectedSizePresetId
+  themeId
   placement
   settingsRef
 ```
@@ -116,11 +119,15 @@ Placement
 
 Rules:
 
-- `WidgetPackage`, `WidgetCategory`, `WidgetDefinition`, `SizePreset`, package themes, data providers, and actions are package-owned author data.
-- `WidgetInstance.selectedSizePresetId`, `WidgetInstance.placement`, `enabled`, `locked`, and `settingsRef` are user state.
+- `WidgetPackage`, `WidgetCategory`, `WidgetDefinition`, `SizePreset`, package themes, package default theme, data providers, and actions are package-owned author data.
+- `WidgetInstance.selectedSizePresetId`, `WidgetInstance.themeId`, `WidgetInstance.placement`, `enabled`, `locked`, and `settingsRef` are user state.
+- `WidgetInstance.themeId` must reference a Package Theme from the same Widget Package as its Widget Definition.
+- `WidgetDefinition.defaultThemeId` can override the package default theme for that widget type.
+- `WidgetPackage.defaultThemeId` affects only future instances created after the default changes.
 - Runtime window `Rect` is derived from `WidgetDefinition.sizePresets[selectedSizePresetId]` plus `Placement` and the current work area.
 - Raw absolute bounds may exist as a transient windowing value and Developer diagnostic, but not as the product persistence model.
 - The Manager's normal UI must not expose free width and height entry.
+- Manager UI light/dark mode is a separate Manager UI Theme and must not mutate desktop Widget Package Themes.
 
 ## Product Presentation Data Model
 
@@ -171,6 +178,8 @@ RunningWidgetRow
   locked
   interactionLabel
   selectedSizePreset
+  selectedTheme
+  availableThemes[]
   placement
   runtimeHealth
 ```
@@ -215,9 +224,11 @@ AppHost starts
 ```text
 React Widget Library
   -> user selects package/category/widget definition
-  -> ManagerBridge manager.addWidget(widgetType, optional sizePresetId)
-  -> AppHost validates WidgetDefinition and SizePreset
+  -> user optionally chooses one Package Theme from the owning package
+  -> ManagerBridge manager.addWidget(widgetType, optional sizePresetId, optional themeId)
+  -> AppHost validates WidgetDefinition, SizePreset, and Package Theme ownership
   -> ConfigStore creates WidgetInstance user state
+  -> themeId is selected by user, WidgetDefinition default theme, or Package default theme
   -> default Placement is assigned
   -> WidgetRuntime creates or reloads the instance
   -> WindowManager derives Rect from Placement + SizePreset
@@ -235,6 +246,23 @@ React Running Widgets
   -> WidgetRuntime computes semantic diff
   -> WindowManager applies new derived Rect
   -> ConfigStore debounced atomic write
+```
+
+```text
+React Running Widgets
+  -> manager.switchInstanceTheme(instanceId, themeId)
+  -> ConfigStore validates theme belongs to the instance's package
+  -> ConfigStore updates WidgetInstance.themeId
+  -> WidgetRuntime reloads or reapplies that instance's ResolvedTheme
+  -> ConfigStore debounced atomic write
+```
+
+```text
+React Widget Packages
+  -> manager.setPackageDefaultTheme(packageId, themeId)
+  -> ConfigStore validates theme belongs to package
+  -> package default theme changes for future instances only
+  -> existing WidgetInstance.themeId values are not rewritten
 ```
 
 ```text
@@ -258,6 +286,8 @@ manager.setWidgetEnabled
 manager.removeDesktopWidget
 manager.switchSizePreset
 manager.updatePlacement
+manager.switchInstanceTheme
+manager.setPackageDefaultTheme
 manager.setLayoutLocked
 manager.resetDesktopPositions
 manager.restoreDefaultLayout

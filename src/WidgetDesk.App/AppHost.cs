@@ -129,9 +129,18 @@ public sealed class AppHost : IDisposable
             return;
         }
 
-        _configStore.SwitchTheme(themeId);
-        ThemeEngine.Reload();
-        await _runtime.ApplyThemeAsync(ThemeEngine.Current);
+        _configStore.SetPackageDefaultTheme(ManagerPresentation.BuiltInPackageId, themeId);
+    }
+
+    public async Task SwitchInstanceThemeAsync(string instanceId, string themeId)
+    {
+        if (_configStore is null || _runtime is null)
+        {
+            return;
+        }
+
+        _configStore.SetWidgetTheme(instanceId, themeId);
+        await _runtime.ReloadLayoutAsync();
     }
 
     public void OpenConfigFolder()
@@ -216,14 +225,14 @@ public sealed class AppHost : IDisposable
         await _runtime.ReloadLayoutAsync();
     }
 
-    public async Task<string> AddWidgetInstanceAsync(string widgetType, string renderer)
+    public async Task<string> AddWidgetInstanceAsync(string widgetType, string renderer, string themeId = "")
     {
         if (_configStore is null || _runtime is null)
         {
             return string.Empty;
         }
 
-        var instanceId = _configStore.AddWidgetInstance(widgetType, renderer);
+        var instanceId = _configStore.AddWidgetInstance(widgetType, renderer, themeId);
         await _runtime.ReloadLayoutAsync();
         return instanceId;
     }

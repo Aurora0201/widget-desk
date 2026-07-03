@@ -365,6 +365,11 @@ ManagerState
 - [ ] Do not add named layout profiles or complex layout scheme management.
 - [ ] Update ManagerBridge state with `packageTree`, `runningWidgets`, and `desktopLayout`.
 - [ ] Add or update ManagerBridge commands for `manager.addWidget`, `manager.switchSizePreset`, `manager.updatePlacement`, `manager.setLayoutLocked`, `manager.resetDesktopPositions`, and `manager.restoreDefaultLayout`.
+- [ ] Add package-owned theme state: package default theme, widget definition default theme, and widget instance theme.
+- [ ] Add `manager.switchInstanceTheme` for changing an existing instance's package theme.
+- [ ] Add `manager.setPackageDefaultTheme` and ensure it affects only future instances.
+- [ ] Ensure `manager.addWidget` accepts an optional `themeId` chosen before adding.
+- [ ] Keep Manager UI light/dark mode separate from desktop widget package themes.
 - [ ] Keep raw bounds visible only in Developer diagnostics.
 - [ ] Existing smoke commands and tests still pass.
 

@@ -90,6 +90,7 @@ public sealed class WidgetRuntime : IDisposable
             if (_windows.TryGetValue(instance.InstanceId, out var window))
             {
                 await window.UpdateSettingsAsync(instance.Settings);
+                await window.ApplyThemeAsync(ResolveTheme(instance));
             }
 
             _instances[instance.InstanceId] = instance;
@@ -148,9 +149,12 @@ public sealed class WidgetRuntime : IDisposable
 
     public async Task ApplyThemeAsync(ResolvedTheme theme)
     {
-        foreach (var window in _windows.Values)
+        foreach (var (instanceId, window) in _windows)
         {
-            await window.ApplyThemeAsync(theme);
+            if (_instances.TryGetValue(instanceId, out var instance))
+            {
+                await window.ApplyThemeAsync(ResolveTheme(instance));
+            }
         }
     }
 
@@ -175,10 +179,17 @@ public sealed class WidgetRuntime : IDisposable
         _windows[instance.InstanceId] = window;
         _instances[instance.InstanceId] = instance;
         await window.MountRendererAsync(renderer);
-        await window.ApplyThemeAsync(_themeEngine.Current);
+        await window.ApplyThemeAsync(ResolveTheme(instance));
         window.SetEditMode(_isEditMode);
         window.Show();
         instance.State = WidgetInstanceState.Running;
+    }
+
+    private ResolvedTheme ResolveTheme(WidgetInstance instance)
+    {
+        return string.IsNullOrWhiteSpace(instance.ThemeId)
+            ? _themeEngine.Current
+            : _configStore.LoadTheme(instance.ThemeId);
     }
 
     private void CloseInstance(string instanceId)
@@ -211,7 +222,7 @@ public sealed class WidgetRuntime : IDisposable
             Math.Round(instance.Bounds.Height, 1),
             instance.Locked,
             instance.InteractionMode.ToString(),
-            JsonSerializer.Serialize(instance.Settings));
+            JsonSerializer.Serialize(new { instance.ThemeId, instance.Settings }));
     }
 
     public void Dispose()

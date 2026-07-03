@@ -54,17 +54,28 @@ function handlePreviewRequest(method: string, params: Record<string, unknown>) {
   if (method === "manager.switchPackageTheme") {
     previewThemeId = String(params.themeId ?? previewThemeId);
   }
+  if (method === "manager.setPackageDefaultTheme") {
+    previewThemeId = String(params.themeId ?? previewThemeId);
+  }
+  if (method === "manager.switchInstanceTheme") {
+    previewInstanceThemeId = String(params.themeId ?? previewInstanceThemeId);
+  }
 
   return previewState();
 }
 
 let previewThemeId = "macos-glass";
+let previewInstanceThemeId = "macos-glass";
 
 function previewState() {
   const sizePresets = [
     { id: "small", displayName: "Small", width: 262, height: 123, description: "Compact author preset." },
     { id: "medium", displayName: "Medium", width: 320, height: 150, description: "Default author preset." },
     { id: "large", displayName: "Large", width: 390, height: 183, description: "Expanded author preset." }
+  ];
+  const packageThemes = [
+    { themeId: "macos-glass", name: "macOS Glass", description: "Translucent dark glass surface.", accent: "#7AA2FF", isCurrent: previewThemeId === "macos-glass", isPackageDefault: previewThemeId === "macos-glass" },
+    { themeId: "minimal-solid", name: "Minimal Solid", description: "Quiet solid surface.", accent: "#116D6E", isCurrent: previewThemeId === "minimal-solid", isPackageDefault: previewThemeId === "minimal-solid" }
   ];
   const clock = {
     instanceId: "clock-main",
@@ -87,6 +98,9 @@ function previewState() {
     selectedSizePresetId: "medium",
     selectedSizePresetName: "Medium",
     availableSizePresets: sizePresets,
+    selectedThemeId: previewInstanceThemeId,
+    selectedThemeName: previewInstanceThemeId === "macos-glass" ? "macOS Glass" : "Minimal Solid",
+    availableThemes: packageThemes,
     runtimeHealth: "Running",
     settings: {}
   };
@@ -118,15 +132,15 @@ function previewState() {
             categoryId: "time-date",
             categoryName: "Time And Date",
             widgets: [
-              { widgetType: "core.clock", name: "Clock", description: "Show the current time on the desktop.", defaultSizePresetId: "medium", sizePresets, interactionLabel: "Click-through", permissions: ["data.time.read"] },
-              { widgetType: "core.calendar", name: "Calendar", description: "Show the current month calendar.", defaultSizePresetId: "medium", sizePresets, interactionLabel: "Clickable", permissions: [] }
+              { widgetType: "core.clock", name: "Clock", description: "Show the current time on the desktop.", defaultSizePresetId: "medium", defaultThemeId: "macos-glass", sizePresets, availableThemes: packageThemes, interactionLabel: "Click-through", permissions: ["data.time.read"] },
+              { widgetType: "core.calendar", name: "Calendar", description: "Show the current month calendar.", defaultSizePresetId: "medium", defaultThemeId: "macos-glass", sizePresets, availableThemes: packageThemes, interactionLabel: "Clickable", permissions: [] }
             ]
           },
           {
             categoryId: "system-status",
             categoryName: "System Status",
             widgets: [
-              { widgetType: "core.performance", name: "Performance", description: "Show lightweight system status.", defaultSizePresetId: "medium", sizePresets, interactionLabel: "Click-through", permissions: ["data.performance.read"] }
+              { widgetType: "core.performance", name: "Performance", description: "Show lightweight system status.", defaultSizePresetId: "medium", defaultThemeId: "macos-glass", sizePresets, availableThemes: packageThemes, interactionLabel: "Click-through", permissions: ["data.performance.read"] }
             ]
           }
         ]
@@ -138,10 +152,7 @@ function previewState() {
         packageName: "System Widgets",
         description: "Built-in WidgetDesk skin package for core desktop widgets.",
         widgetCount: 5,
-        themes: [
-          { themeId: "macos-glass", name: "macOS Glass", description: "Translucent dark glass surface.", accent: "#7AA2FF", isCurrent: previewThemeId === "macos-glass" },
-          { themeId: "minimal-solid", name: "Minimal Solid", description: "Quiet solid surface.", accent: "#116D6E", isCurrent: previewThemeId === "minimal-solid" }
-        ]
+        themes: packageThemes
       }
     ],
     runningWidgets: [clock],

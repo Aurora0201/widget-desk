@@ -325,6 +325,26 @@ public sealed class CoreRuntimeTests
     }
 
     [Fact]
+    public void ConfigStore_StoresPackageDefaultAndInstanceThemesSeparately()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+
+        var first = config.AddWidgetInstance("core.clock", "wpf");
+        config.SetPackageDefaultTheme(ManagerPresentation.BuiltInPackageId, "minimal-solid");
+        var second = config.AddWidgetInstance("core.clock", "wpf");
+        Assert.Equal("macos-glass", config.GetLayoutItems().First(item => item.InstanceId == first).ThemeId);
+
+        config.SetWidgetTheme(first, "minimal-solid");
+
+        var items = config.GetLayoutItems();
+        Assert.Equal("minimal-solid", config.GetPackageDefaultTheme(ManagerPresentation.BuiltInPackageId));
+        Assert.Equal("minimal-solid", items.First(item => item.InstanceId == first).ThemeId);
+        Assert.Equal("minimal-solid", items.First(item => item.InstanceId == second).ThemeId);
+        Assert.Equal("minimal-solid", config.AppSettings.Theme);
+    }
+
+    [Fact]
     public void ConfigStore_AddWidgetInstance_RejectsDuplicateInstanceIdWithoutCorruptingLayout()
     {
         using var temp = new TempWorkspace();
@@ -561,6 +581,8 @@ public sealed class CoreRuntimeTests
         Assert.Equal("webview2", card.DefaultRenderer);
         Assert.Equal("medium", card.DefaultSizePresetId);
         Assert.Equal(3, card.SizePresets.Count);
+        Assert.Equal("macos-glass", card.DefaultThemeId);
+        Assert.Contains(card.AvailableThemes, theme => theme.ThemeId == "macos-glass");
         Assert.Equal("Click-through", card.InteractionLabel);
         Assert.Contains("mock weather", card.Description, StringComparison.OrdinalIgnoreCase);
     }
@@ -581,8 +603,8 @@ public sealed class CoreRuntimeTests
         Assert.Equal("System Widgets", package.PackageName);
         Assert.Equal(2, package.WidgetCount);
         Assert.Equal(2, package.Themes.Count);
-        Assert.Contains(package.Themes, theme => theme.ThemeId == "macos-glass" && theme.IsCurrent);
-        Assert.Contains(package.Themes, theme => theme.ThemeId == "minimal-solid" && !theme.IsCurrent);
+        Assert.Contains(package.Themes, theme => theme.ThemeId == "macos-glass" && theme.IsCurrent && theme.IsPackageDefault);
+        Assert.Contains(package.Themes, theme => theme.ThemeId == "minimal-solid" && !theme.IsCurrent && !theme.IsPackageDefault);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

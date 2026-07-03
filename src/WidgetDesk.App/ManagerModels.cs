@@ -12,6 +12,8 @@ public sealed record ManagerWidgetCard(
     string RecommendedSize,
     string DefaultSizePresetId,
     IReadOnlyList<ManagerSizePreset> SizePresets,
+    string DefaultThemeId,
+    IReadOnlyList<ManagerPackageTheme> AvailableThemes,
     string InteractionLabel,
     IReadOnlyList<string> Permissions);
 
@@ -47,7 +49,8 @@ public sealed record ManagerPackageTheme(
     string Name,
     string Description,
     string Accent,
-    bool IsCurrent);
+    bool IsCurrent,
+    bool IsPackageDefault);
 
 public static class ManagerPresentation
 {
@@ -69,6 +72,8 @@ public static class ManagerPresentation
                 FormatSize(definition.DefaultSize.Width, definition.DefaultSize.Height),
                 "medium",
                 BuildSizePresets(definition.DefaultSize),
+                "macos-glass",
+                BuildPackageThemes(["macos-glass", "minimal-solid"], "macos-glass"),
                 FormatInteraction(definition.DefaultInteractionMode.ToString()),
                 definition.Permissions))
             .ToList();
@@ -125,14 +130,25 @@ public static class ManagerPresentation
                 BuiltInPackageId,
                 BuiltInPackageName,
                 "Built-in WidgetDesk skin package for the core desktop widgets.",
-                installed.Select(id => new ManagerPackageTheme(
-                    id,
-                    GetThemeName(id),
-                    GetThemeDescription(id),
-                    GetThemeAccent(id),
-                    id.Equals(currentThemeId, StringComparison.OrdinalIgnoreCase))).ToList(),
+                BuildPackageThemes(installed, currentThemeId),
                 definitions.Count)
         ];
+    }
+
+    public static IReadOnlyList<ManagerPackageTheme> BuildPackageThemes(IEnumerable<string> installedThemeIds, string defaultThemeId)
+    {
+        return installedThemeIds
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(id => id, StringComparer.OrdinalIgnoreCase)
+            .Select(id => new ManagerPackageTheme(
+                id,
+                GetThemeName(id),
+                GetThemeDescription(id),
+                GetThemeAccent(id),
+                id.Equals(defaultThemeId, StringComparison.OrdinalIgnoreCase),
+                id.Equals(defaultThemeId, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
     }
 
     public static string GetGroupName(WidgetDefinition definition) => definition.Id switch

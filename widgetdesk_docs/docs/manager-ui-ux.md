@@ -224,7 +224,9 @@ type WidgetDefinitionSummary = {
   description: string;
   previewAssetRef?: string;
   defaultSizePresetId: string;
+  defaultThemeId: string;
   sizePresets: SizePresetView[];
+  availableThemes: PackageThemeView[];
   requiredDataKeys: string[];
   permissions: string[];
 };
@@ -260,8 +262,21 @@ type RunningWidgetRow = {
   selectedSizePresetId: string;
   selectedSizePresetName: string;
   availableSizePresets: SizePresetView[];
+  selectedThemeId: string;
+  selectedThemeName: string;
+  availableThemes: PackageThemeView[];
   placement: PlacementView;
   runtimeHealth: "Running" | "Disabled" | "MissingDefinition" | "Error";
+};
+```
+
+```ts
+type PackageThemeView = {
+  themeId: string;
+  name: string;
+  description: string;
+  accent: string;
+  isPackageDefault: boolean;
 };
 ```
 
@@ -284,6 +299,7 @@ Normal Manager operations should be task-specific:
 manager.addWidget({
   widgetType: string;
   sizePresetId?: string;
+  themeId?: string;
 })
 
 manager.switchSizePreset({
@@ -305,6 +321,16 @@ manager.setLayoutLocked({
   locked: boolean;
 })
 
+manager.switchInstanceTheme({
+  instanceId: string;
+  themeId: string;
+})
+
+manager.setPackageDefaultTheme({
+  packageId: string;
+  themeId: string;
+})
+
 manager.resetDesktopPositions()
 manager.restoreDefaultLayout()
 manager.reloadLayout()
@@ -322,6 +348,7 @@ PackageCatalog + WidgetRegistry
   -> React Widget Library tree
   -> user selects WidgetDefinitionSummary
   -> details panel renders definition information
+  -> user may choose size preset and one theme from the owning package
   -> Add to desktop calls manager.addWidget
 ```
 
@@ -426,6 +453,8 @@ Instance configuration rules:
 - Position is shown as anchor plus offset. Raw bounds are developer-only.
 - Changing size calls `manager.switchSizePreset`, not a generic bounds update.
 - Changing placement calls `manager.updatePlacement`, or is produced by desktop dragging through WindowManager.
+- Changing theme calls `manager.switchInstanceTheme`.
+- The theme selector must only show themes from the instance's owning package.
 
 ## Widget Library Page
 
@@ -461,6 +490,7 @@ Widget Library
 The Widget Library should use a package tree plus details layout. Expanding a package reveals optional categories or groups; expanding a category reveals Widget Definitions. Clicking a Widget Definition shows definition information. It must not open or replace a running instance configuration panel.
 
 Widget details should include preview, name, description, available size presets, permission indicator, and Add button.
+Widget details should also include a theme selector populated from the selected widget's owning package. If the user does not pick a theme, the add flow uses the Widget Definition default theme, then the Package default theme.
 
 Widget details should render from `WidgetDefinitionSummary`. It should not require an `instanceId`, `settingsRef`, or runtime bounds.
 
@@ -510,6 +540,12 @@ This means:
 
 - a theme belongs to exactly one package
 - a package theme affects widgets from that package
+- desktop can run widgets from multiple packages at the same time
+- each widget instance selects one theme from its own package
+- package default theme affects future instances only
+- Widget Definition default theme can override package default for that widget type
+- users can choose a theme before adding a widget and switch it later in instance details
+- Manager UI light/dark mode is separate from desktop widget package themes
 - widget-specific appearances are variants inside the package theme, not independent global themes
 - ThemeEngine may still resolve shared token names, but the product model stays package-owned
 
@@ -522,6 +558,8 @@ Examples:
 - `Weather Pack / glass-weather-compact`
 
 Package themes can be shown inside both the Widget Packages page and the Themes page. The same theme should not be duplicated as separate concepts; it is one package-owned theme exposed through two navigation paths.
+
+The package details surface should allow setting the Package default theme. That action must not rewrite existing widget instances.
 
 ## Widget Configuration Panel
 
@@ -543,7 +581,7 @@ Content
   Widget-specific settings
 
 Appearance
-  Use package theme
+  Package theme
   Widget variant
 
 Advanced

@@ -198,10 +198,11 @@ function PackageSummary({ state, run }: { state: ManagerState; run: RunFn }) {
                   theme.isCurrent ? "border-desk-accent bg-teal-50 text-desk-accent" : "border-desk-line bg-white hover:border-slate-400"
                 }`}
                 key={theme.themeId}
-                onClick={() => run(() => invokeManager("manager.switchPackageTheme", { themeId: theme.themeId }), `Applied ${theme.name}.`)}
+                onClick={() => run(() => invokeManager("manager.setPackageDefaultTheme", { packageId: pkg.packageId, themeId: theme.themeId }), `${theme.name} will be used for new ${pkg.packageName} instances.`)}
               >
                 <i className="h-3 w-5 rounded-sm border border-black/10" style={{ background: theme.accent }} />
                 {theme.name}
+                {theme.isPackageDefault && <span className="text-xs text-desk-accent">Default</span>}
               </button>
             ))}
           </div>
@@ -267,6 +268,14 @@ function InstancePanel({ widget, run }: { widget: RunningWidget | null; run: Run
         <select className="h-10 rounded-lg border border-slate-300 bg-white px-3 font-normal" value={widget.selectedSizePresetId} onChange={(event) => run(() => invokeManager("manager.switchSizePreset", { instanceId: widget.instanceId, sizePresetId: event.target.value }), "Size preset updated.")}>
           {widget.availableSizePresets.map((preset) => (
             <option key={preset.id} value={preset.id}>{preset.displayName} ({preset.width}x{preset.height})</option>
+          ))}
+        </select>
+      </label>
+      <label className="grid gap-1 text-sm font-bold text-slate-700">
+        Package theme
+        <select className="h-10 rounded-lg border border-slate-300 bg-white px-3 font-normal" value={widget.selectedThemeId} onChange={(event) => run(() => invokeManager("manager.switchInstanceTheme", { instanceId: widget.instanceId, themeId: event.target.value }), "Instance theme updated.")}>
+          {widget.availableThemes.map((theme) => (
+            <option key={theme.themeId} value={theme.themeId}>{theme.name}{theme.isPackageDefault ? " (package default)" : ""}</option>
           ))}
         </select>
       </label>
@@ -339,6 +348,12 @@ function WidgetLibrary({ state, selected, setSelectedWidgetType, run }: { state:
 }
 
 function DefinitionDetails({ definition, run }: { definition: WidgetDefinitionSummary | null; run: RunFn }) {
+  const [themeId, setThemeId] = useState("");
+
+  useEffect(() => {
+    setThemeId(definition?.defaultThemeId ?? definition?.availableThemes[0]?.themeId ?? "");
+  }, [definition]);
+
   if (!definition) {
     return <section className="rounded-lg border border-desk-line bg-white p-5 text-sm font-semibold text-desk-muted">Select a widget definition.</section>;
   }
@@ -350,7 +365,7 @@ function DefinitionDetails({ definition, run }: { definition: WidgetDefinitionSu
           <h3 className="text-xl font-bold">{definition.name}</h3>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-desk-muted">{definition.description}</p>
         </div>
-        <ActionButton icon={Plus} onClick={() => run(() => invokeManager("manager.addWidget", { widgetType: definition.widgetType, sizePresetId: definition.defaultSizePresetId }), `Added ${definition.name}.`)}>Add to desktop</ActionButton>
+        <ActionButton icon={Plus} onClick={() => run(() => invokeManager("manager.addWidget", { widgetType: definition.widgetType, sizePresetId: definition.defaultSizePresetId, themeId }), `Added ${definition.name}.`)}>Add to desktop</ActionButton>
       </div>
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <section className="rounded-lg border border-desk-line bg-slate-50 p-4">
@@ -363,6 +378,18 @@ function DefinitionDetails({ definition, run }: { definition: WidgetDefinitionSu
               </div>
             ))}
           </div>
+        </section>
+        <section className="rounded-lg border border-desk-line bg-slate-50 p-4">
+          <h4 className="mb-3 text-sm font-bold">Theme before adding</h4>
+          <label className="grid gap-1 text-sm font-bold text-slate-700">
+            Package theme
+            <select className="h-10 rounded-lg border border-slate-300 bg-white px-3 font-normal" value={themeId} onChange={(event) => setThemeId(event.target.value)}>
+              {definition.availableThemes.map((theme) => (
+                <option key={theme.themeId} value={theme.themeId}>{theme.name}{theme.isPackageDefault ? " (package default)" : ""}</option>
+              ))}
+            </select>
+          </label>
+          <p className="mt-2 text-sm leading-6 text-desk-muted">Only themes from this widget's package are available.</p>
         </section>
         <section className="rounded-lg border border-desk-line bg-slate-50 p-4">
           <h4 className="mb-3 text-sm font-bold">Definition details</h4>

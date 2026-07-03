@@ -17,7 +17,7 @@ A user-facing desktop unit such as a clock, calendar, weather card, performance 
 _Avoid_: card, page, panel
 
 **Widget Definition**:
-The reusable type definition for a widget, including its default renderer, author-provided size presets, required data, permissions, and settings shape.
+The reusable type definition for a widget, including its default renderer, author-provided size presets, default package theme, required data, permissions, and settings shape.
 _Avoid_: template, component class
 
 **Size Preset**:
@@ -55,6 +55,18 @@ _Avoid_: widget registry, theme registry
 **Package Theme**:
 A theme distributed by and applied within a Widget Package. Themes do not exist as global cross-package skins.
 _Avoid_: global theme, cross-package theme
+
+**Package Default Theme**:
+The theme a Widget Package uses for newly created Widget Instances when the user does not choose a different package theme before adding.
+_Avoid_: global current theme, app theme
+
+**Instance Theme**:
+The Package Theme selected for one Widget Instance. It must come from the same Widget Package as the instance's Widget Definition.
+_Avoid_: global theme override, cross-package skin
+
+**Manager UI Theme**:
+The light or dark appearance of the Manager UI Shell. It is separate from desktop Widget Package Themes and does not change widget instances.
+_Avoid_: desktop widget theme, package theme
 
 **Widget Group**:
 A user-facing category inside a Widget Package, such as Time And Date, System Status, Information Services, or Quick Actions.

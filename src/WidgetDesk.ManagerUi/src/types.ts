@@ -39,7 +39,9 @@ export type WidgetDefinitionSummary = {
   name: string;
   description: string;
   defaultSizePresetId: string;
+  defaultThemeId: string;
   sizePresets: SizePreset[];
+  availableThemes: PackageTheme[];
   interactionLabel: string;
   permissions: string[];
 };
@@ -79,6 +81,7 @@ export type PackageTheme = {
   description: string;
   accent: string;
   isCurrent: boolean;
+  isPackageDefault: boolean;
 };
 
 export type DesktopWidget = {
@@ -101,6 +104,9 @@ export type DesktopWidget = {
   selectedSizePresetId: string;
   selectedSizePresetName: string;
   availableSizePresets: SizePreset[];
+  selectedThemeId: string;
+  selectedThemeName: string;
+  availableThemes: PackageTheme[];
   settings: Record<string, unknown>;
 };
 
@@ -119,6 +125,8 @@ export type WidgetCard = {
   recommendedSize: string;
   defaultSizePresetId: string;
   sizePresets: SizePreset[];
+  defaultThemeId: string;
+  availableThemes: PackageTheme[];
   interactionLabel: string;
   permissions: string[];
 };

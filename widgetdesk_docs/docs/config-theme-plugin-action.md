@@ -29,9 +29,9 @@ Published builds seed this user directory from read-only bundled defaults in `ar
 
 ## File Roles
 
-`app.toml` stores application-level settings such as language, tray, startup behavior, global windowing defaults, layout grid, theme, data refresh policy, WebView2 limits, and plugin toggles.
+`app.toml` stores application-level settings such as language, tray, startup behavior, global windowing defaults, layout grid, Manager UI theme, data refresh policy, WebView2 limits, and plugin toggles.
 
-`layout.json` stores which widget instances exist and their placement and window behavior.
+`layout.json` stores which widget instances exist and their placement, selected package theme, and window behavior.
 
 `widgets/*.json` stores per-instance business settings and theme overrides.
 
@@ -54,6 +54,7 @@ Packaged output should not contain editable top-level `config/`, `themes/`, or `
       "locked": false,
       "interactionMode": "Passive",
       "selectedSizePresetId": "medium",
+      "themeId": "macos-glass",
       "placement": {
         "anchor": "TopLeft",
         "offsetX": 80,
@@ -68,6 +69,7 @@ Packaged output should not contain editable top-level `config/`, `themes/`, or `
 Rules:
 
 - `selectedSizePresetId` must reference a preset on the corresponding `WidgetDefinition`.
+- `themeId` must reference a Package Theme owned by the same Widget Package as the corresponding `WidgetDefinition`.
 - `placement` is the persisted position model.
 - Width and height are not stored as normal user layout state.
 - Existing `bounds` data may be read during migration and shown in Developer diagnostics, but new writes should prefer `selectedSizePresetId` and `placement`.
@@ -86,6 +88,7 @@ Widget definitions are package-owned author data, not user state.
   "description": "Desktop time and date widget.",
   "defaultRenderer": "wpf",
   "defaultSizePresetId": "medium",
+  "defaultThemeId": "macos-glass",
   "sizePresets": [
     {
       "id": "small",
@@ -112,6 +115,7 @@ Rules:
 
 - Every widget definition has at least one size preset.
 - `defaultSizePresetId` must point to one of `sizePresets`.
+- `defaultThemeId`, when present, must point to a theme owned by the same package as the widget definition.
 - The Manager displays size presets as author choices.
 - The runtime derives actual window dimensions from the selected preset.
 
@@ -132,7 +136,8 @@ Rules:
         { "id": "system-status", "displayName": "System Status", "sortOrder": 20 }
       ],
       "widgetDefinitionIds": ["core.clock", "core.calendar", "core.performance"],
-      "themeIds": ["macos-glass", "minimal-solid"]
+      "themeIds": ["macos-glass", "minimal-solid"],
+      "defaultThemeId": "macos-glass"
     }
   ]
 }
@@ -158,7 +163,7 @@ All writes must be debounced, atomic, backed up when useful, and protected again
 
 ## ThemeEngine
 
-ThemeEngine resolves design tokens into both WPF and Web outputs.
+ThemeEngine resolves desktop widget design tokens into both WPF and Web outputs.
 
 ```text
 theme.json
@@ -179,12 +184,21 @@ Token groups:
 - `animation.*`
 - `edit.*`
 
-Theme override order:
+Desktop widget theme selection order:
 
 ```text
-package theme
+user-selected instance theme
+  -> WidgetDefinition default theme
+  -> WidgetPackage default theme
+  -> package fallback theme
+```
+
+Token override order inside a selected Package Theme:
+
+```text
+package theme tokens
   -> widget type variant
-  -> widget instance override
+  -> widget instance token overrides
 ```
 
 MVP themes:
@@ -211,8 +225,34 @@ Rules:
 
 - Every theme has exactly one owning package.
 - A package theme changes widgets from that package.
+- A widget instance can only select themes from the package that owns its widget definition.
+- A package can expose multiple themes.
+- A package default theme affects only future instances.
+- A Widget Definition can specify its own default theme.
+- Manager UI light/dark mode is not a Package Theme and must be stored separately from desktop widget theme state.
 - Widget-specific appearances are represented as variants inside the package theme.
 - The Manager should group themes by owning package so users understand what a theme changes.
+
+Theme data flow:
+
+```text
+PackageCatalog
+  -> package theme list and package default theme
+  -> Widget Library add panel offers only themes from the selected widget's package
+  -> manager.addWidget writes WidgetInstance.themeId
+  -> WidgetRuntime loads ResolvedTheme for that instance
+  -> Renderer receives theme tokens
+```
+
+Instance theme switch flow:
+
+```text
+Running Widgets instance details
+  -> manager.switchInstanceTheme(instanceId, themeId)
+  -> ConfigStore validates same package ownership
+  -> WidgetInstance.themeId is updated
+  -> WidgetRuntime reapplies that instance's ResolvedTheme
+```
 
 ## PluginHost
 

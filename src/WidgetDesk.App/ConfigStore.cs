@@ -83,6 +83,7 @@ public sealed class ConfigStore : IDisposable
                 Renderer = renderer,
                 Enabled = item.Enabled,
                 Bounds = rect,
+                ThemeId = ResolveWidgetTheme(item, definition),
                 Locked = item.Locked,
                 InteractionMode = mode,
                 SettingsRef = item.SettingsRef,
@@ -205,6 +206,28 @@ public sealed class ConfigStore : IDisposable
         }
 
         AtomicWrite(AppTomlPath, string.Join(Environment.NewLine, lines));
+    }
+
+    public string GetPackageDefaultTheme(string packageId)
+    {
+        return AppSettings.Theme;
+    }
+
+    public void SetPackageDefaultTheme(string packageId, string themeId)
+    {
+        SwitchTheme(themeId);
+    }
+
+    public void SetWidgetTheme(string instanceId, string themeId)
+    {
+        var item = _layout.Widgets.FirstOrDefault(widget => widget.InstanceId == instanceId);
+        if (item is null)
+        {
+            return;
+        }
+
+        item.ThemeId = themeId;
+        SaveLayoutImmediately();
     }
 
     private JsonObject LoadWidgetSettings(LayoutWidgetItem item)
@@ -524,11 +547,11 @@ public sealed class ConfigStore : IDisposable
     {
         Widgets =
         [
-            new LayoutWidgetItem { InstanceId = "clock-main", WidgetType = "core.clock", Renderer = "wpf", Bounds = new WidgetBounds { X = 80, Y = 80, Width = 320, Height = 150 }, InteractionMode = "Passive", SettingsRef = "widgets/clock-main.json" },
-            new LayoutWidgetItem { InstanceId = "performance-main", WidgetType = "core.performance", Renderer = "wpf", Bounds = new WidgetBounds { X = 430, Y = 80, Width = 280, Height = 180 }, InteractionMode = "Passive", SettingsRef = "widgets/performance-main.json" },
-            new LayoutWidgetItem { InstanceId = "launcher-main", WidgetType = "core.launcher", Renderer = "wpf", Bounds = new WidgetBounds { X = 80, Y = 260, Width = 320, Height = 120 }, InteractionMode = "Interactive", SettingsRef = "widgets/launcher-main.json" },
-            new LayoutWidgetItem { InstanceId = "weather-main", WidgetType = "core.weather", Renderer = "webview2", Bounds = new WidgetBounds { X = 430, Y = 290, Width = 360, Height = 220 }, InteractionMode = "Passive", SettingsRef = "widgets/weather-main.json" },
-            new LayoutWidgetItem { InstanceId = "calendar-main", WidgetType = "core.calendar", Renderer = "wpf", Bounds = new WidgetBounds { X = 820, Y = 80, Width = 360, Height = 340 }, InteractionMode = "Interactive", SettingsRef = "widgets/calendar-main.json" }
+            new LayoutWidgetItem { InstanceId = "clock-main", WidgetType = "core.clock", Renderer = "wpf", ThemeId = "macos-glass", Bounds = new WidgetBounds { X = 80, Y = 80, Width = 320, Height = 150 }, InteractionMode = "Passive", SettingsRef = "widgets/clock-main.json" },
+            new LayoutWidgetItem { InstanceId = "performance-main", WidgetType = "core.performance", Renderer = "wpf", ThemeId = "macos-glass", Bounds = new WidgetBounds { X = 430, Y = 80, Width = 280, Height = 180 }, InteractionMode = "Passive", SettingsRef = "widgets/performance-main.json" },
+            new LayoutWidgetItem { InstanceId = "launcher-main", WidgetType = "core.launcher", Renderer = "wpf", ThemeId = "macos-glass", Bounds = new WidgetBounds { X = 80, Y = 260, Width = 320, Height = 120 }, InteractionMode = "Interactive", SettingsRef = "widgets/launcher-main.json" },
+            new LayoutWidgetItem { InstanceId = "weather-main", WidgetType = "core.weather", Renderer = "webview2", ThemeId = "macos-glass", Bounds = new WidgetBounds { X = 430, Y = 290, Width = 360, Height = 220 }, InteractionMode = "Passive", SettingsRef = "widgets/weather-main.json" },
+            new LayoutWidgetItem { InstanceId = "calendar-main", WidgetType = "core.calendar", Renderer = "wpf", ThemeId = "macos-glass", Bounds = new WidgetBounds { X = 820, Y = 80, Width = 360, Height = 340 }, InteractionMode = "Interactive", SettingsRef = "widgets/calendar-main.json" }
         ]
     };
 
@@ -639,7 +662,7 @@ public sealed class ConfigStore : IDisposable
         SaveLayoutImmediately();
     }
 
-    public string AddWidgetInstance(string widgetType, string renderer)
+    public string AddWidgetInstance(string widgetType, string renderer, string themeId = "")
     {
         var prefix = widgetType.Replace("core.", "");
         var instanceId = GenerateUniqueInstanceId(prefix);
@@ -650,6 +673,11 @@ public sealed class ConfigStore : IDisposable
         }
 
         var bounds = GetDefaultBounds(widgetType);
+        if (string.IsNullOrWhiteSpace(themeId))
+        {
+            themeId = AppSettings.Theme;
+        }
+
         var interactionMode = GetDefaultInteractionMode(widgetType);
         var settingsRef = $"widgets/{instanceId}.json";
         var settings = GetDefaultSettings(widgetType);
@@ -661,6 +689,7 @@ public sealed class ConfigStore : IDisposable
             Renderer = renderer,
             Enabled = true,
             Bounds = bounds,
+            ThemeId = themeId,
             InteractionMode = interactionMode,
             SettingsRef = settingsRef
         };
@@ -751,6 +780,16 @@ public sealed class ConfigStore : IDisposable
         {
             return new JsonObject();
         }
+    }
+
+    private string ResolveWidgetTheme(LayoutWidgetItem item, WidgetDefinition? definition)
+    {
+        if (!string.IsNullOrWhiteSpace(item.ThemeId))
+        {
+            return item.ThemeId;
+        }
+
+        return AppSettings.Theme;
     }
 
     public void Dispose()
