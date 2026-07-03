@@ -217,11 +217,11 @@ function Overview({ state, run }: { state: ManagerState; run: RunFn }) {
   const lockedCount = runningWidgets.filter((widget) => widget.locked).length;
   const errorCount = runningWidgets.filter((widget) => widget.runtimeHealth === "Error" || widget.stateLabel.toLowerCase().includes("error")).length;
   const metrics = [
-    { label: "运行中组件", value: runningWidgets.length, detail: `全部正常 ${Math.max(0, runningWidgets.length - errorCount)} / 异常 ${errorCount}`, icon: Boxes },
-    { label: "组件包", value: state.packageTree?.length ?? state.themePackages.length, detail: `${state.themePackages.length} 个已启用`, icon: FolderOpen },
-    { label: "主题", value: state.themePackages.reduce((total, pkg) => total + pkg.themes.length, 0), detail: "正在使用包内主题", icon: Paintbrush },
-    { label: "布局状态", value: state.desktopLayout.layoutLocked ? "已锁定" : "可编辑", detail: `${lockedCount} / ${runningWidgets.length} 已锁定`, icon: Lock },
-    { label: "异常", value: errorCount, detail: errorCount > 0 ? "需要关注" : "全部正常", icon: Bug }
+    { label: "运行中组件", value: runningWidgets.length, detail: `全部正常 ${Math.max(0, runningWidgets.length - errorCount)} / 异常 ${errorCount}`, icon: Boxes, tone: "blue" as const },
+    { label: "组件包", value: state.packageTree?.length ?? state.themePackages.length, detail: `${state.themePackages.length} 个已启用`, icon: FolderOpen, tone: "purple" as const },
+    { label: "主题", value: state.themePackages.reduce((total, pkg) => total + pkg.themes.length, 0), detail: "正在使用包内主题", icon: Paintbrush, tone: "amber" as const },
+    { label: "布局状态", value: state.desktopLayout.layoutLocked ? "已锁定" : "可编辑", detail: `${lockedCount} / ${runningWidgets.length} 已锁定`, icon: Lock, tone: "green" as const },
+    { label: "异常", value: errorCount, detail: errorCount > 0 ? "需要关注" : "全部正常", icon: Bug, tone: "red" as const }
   ] as const;
   const recentActivity = [
     ["添加了组件", runningWidgets[0]?.name ?? "Clock", "10:30", Plus],
@@ -262,10 +262,12 @@ function Overview({ state, run }: { state: ManagerState; run: RunFn }) {
           <CardTitle>当前桌面核心状态</CardTitle>
           <CardDescription>运行状态、组件包、主题、布局锁定与异常概览</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-0 overflow-hidden rounded-lg border border-border p-0 md:grid-cols-5">
-        {metrics.map((metric) => (
-          <OverviewMetric key={metric.label} detail={metric.detail} icon={metric.icon} label={metric.label} value={metric.value} />
-        ))}
+        <CardContent>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {metrics.map((metric) => (
+            <OverviewMetric key={metric.label} {...metric} />
+          ))}
+          </div>
         </CardContent>
       </Card>
 
@@ -329,16 +331,23 @@ function PackageSummary({ state, run }: { state: ManagerState; run: RunFn }) {
   );
 }
 
-function OverviewMetric({ detail, icon: Icon, label, value }: { detail: string; icon: IconType; label: string; value: string | number; }) {
+function OverviewMetric({ detail, icon: Icon, label, value, tone }: { detail: string; icon: IconType; label: string; value: string | number; tone: "blue" | "purple" | "amber" | "green" | "red" }) {
+  const toneClasses: Record<string, string> = {
+    blue: "bg-blue-50 text-blue-600",
+    purple: "bg-purple-50 text-purple-600",
+    amber: "bg-amber-50 text-amber-600",
+    green: "bg-emerald-50 text-emerald-600",
+    red: "bg-red-50 text-red-600"
+  };
   return (
-    <div className="flex min-h-24 items-center gap-4 border-b border-border p-4 last:border-b-0 md:border-r md:border-b-0 md:last:border-r-0">
-      <div className="flex size-12 items-center justify-center rounded-xl bg-secondary text-primary">
-        <Icon size={22} />
+    <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+      <div className={`flex size-10 items-center justify-center rounded-lg ${toneClasses[tone]}`}>
+        <Icon size={18} />
       </div>
-      <div className="min-w-0">
-        <div className="text-2xl font-semibold leading-none">{value}</div>
-        <div className="mt-1 text-sm font-medium">{label}</div>
-        <div className="mt-1 truncate text-xs text-muted-foreground">{detail}</div>
+      <div>
+        <div className="text-2xl font-bold leading-none">{value}</div>
+        <div className="mt-1.5 text-sm font-semibold">{label}</div>
+        <div className="mt-0.5 truncate text-xs text-muted-foreground">{detail}</div>
       </div>
     </div>
   );

@@ -28,9 +28,15 @@ public sealed class ManagerWindow : Window
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.CanResize;
 
+        var shellBrush = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#E5E7EB"));
+        shellBrush.Freeze();
+
         var shell = new System.Windows.Controls.Border
         {
             Background = System.Windows.Media.Brushes.White,
+            BorderBrush = shellBrush,
+            BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
             Child = _webView
         };
@@ -49,6 +55,7 @@ public sealed class ManagerWindow : Window
         {
             var isMaximized = WindowState == WindowState.Maximized;
             shell.CornerRadius = isMaximized ? new CornerRadius(0) : new CornerRadius(12);
+            shell.BorderThickness = isMaximized ? new Thickness(0) : new Thickness(1);
             var chrome = WindowChrome.GetWindowChrome(this);
             if (chrome is not null)
             {
