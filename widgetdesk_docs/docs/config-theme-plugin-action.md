@@ -82,6 +82,7 @@ Theme override order:
 
 ```text
 global theme
+  -> package-scoped theme
   -> widget type override
   -> widget instance override
 ```
@@ -93,6 +94,29 @@ MVP themes:
 
 Do not build a full theme editor in MVP.
 
+### Theme Source And Scope
+
+Themes are distributed by packages, but they are not always limited to their source package.
+
+```text
+ThemeManifest
+  id
+  displayName
+  originPackageId
+  scope: global | package | widget
+  targetPackageIds[]
+  targetWidgetTypes[]
+  tokens
+```
+
+Rules:
+
+- Every theme has one source package.
+- Global themes can apply across packages when they use shared ThemeEngine tokens.
+- Package-scoped themes are intended for one or more packages.
+- Widget-scoped themes are intended for one or more widget types.
+- The Manager should show both source package and scope so users understand what a theme changes.
+
 ## PluginHost
 
 The first plugin goal is internal extensibility, not a public marketplace.
@@ -101,6 +125,7 @@ Built-in widgets should register through the plugin model so the runtime is not 
 
 Registries:
 
+- PackageCatalog
 - WidgetRegistry
 - RendererRegistry
 - DataProviderRegistry
@@ -116,6 +141,8 @@ Plugin types:
 - RendererPlugin
 
 A plugin registers capabilities. It does not create windows.
+
+`PackageCatalog` is the product-facing registry for installed packages. It should connect widgets, themes, data providers, actions, and assets back to their package of origin. `WidgetRegistry` and `ThemeRegistry` remain runtime registries; they should not be the Manager's only source of organization.
 
 ## Web Widget Packages
 

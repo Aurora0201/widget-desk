@@ -231,3 +231,35 @@ This issue should preserve current management and diagnostic capability, but mov
 ## Blocked by
 
 Issue 10.
+
+## 12. Add PackageCatalog And Theme Scope Metadata
+
+## What to build
+
+Replace Manager hardcoding around `System Widgets` with a real package catalog model. The catalog should make `WidgetDesk Core` a first-class package and connect widgets, groups, themes, data providers, actions, and assets back to their package of origin.
+
+This issue should clarify the relationship between packages and themes: themes are provided by packages, but their application scope can be global, package-level, or widget-level.
+
+## Acceptance criteria
+
+- [ ] Add a `PackageCatalog` or equivalent model exposed by PluginHost/AppHost.
+- [ ] Register a built-in `WidgetDesk Core` package with display name `System Widgets`.
+- [ ] Built-in widgets resolve package id, package display name, and group from package metadata, not Manager hardcoded switches.
+- [ ] Built-in themes resolve source package and theme scope metadata.
+- [ ] Theme scope supports at least `global`, `package`, and `widget`.
+- [ ] Manager Widget Library groups widgets by package and package group from PackageCatalog.
+- [ ] Manager Desktop Widgets show the widget's source package from PackageCatalog.
+- [ ] Manager Themes page shows source package and scope for each theme.
+- [ ] Existing smoke commands still pass.
+- [ ] Add tests for package catalog registration, widget grouping, and theme scope metadata.
+
+## Suggested implementation notes
+
+- Keep package import out of scope; only make the built-in package model real.
+- Do not build a marketplace, package installer, or full theme editor.
+- Avoid treating `ThemeRegistry` as only a flat string list. It needs package/source/scope metadata even if ThemeEngine still resolves by theme id.
+- Keep runtime registries separate from product-facing package organization.
+
+## Blocked by
+
+Issue 11.

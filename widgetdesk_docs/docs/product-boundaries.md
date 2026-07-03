@@ -25,6 +25,7 @@ The first version optimizes for:
 - stable daily use on one machine
 - a polished built-in widget set
 - a Manager that presents user concepts before runtime internals
+- package-based organization for built-in widgets and themes
 - local configuration and hot reload
 - a runtime shape that can grow later
 
@@ -42,6 +43,7 @@ It does not optimize for enterprise collaboration, cloud sync, accounts, marketp
 - ConfigStore path for `app.toml`, `layout.json`, and `widgets/*.json`
 - tray entry and application lifecycle
 - Manager flows for browsing widgets, managing Desktop Widgets, changing themes, and inspecting advanced diagnostics
+- package and theme metadata that can explain where a widget or theme comes from
 
 ## First Version Non-Goals
 
@@ -71,3 +73,6 @@ The first milestone proves a stable multi-window runtime. Plugin SDKs, marketpla
 
 **Productize the Manager before adding ecosystem scope**:
 The Manager should first become a clear control center for built-in packages, the Widget Library, Desktop Widgets, themes, settings, and developer diagnostics. Package import, marketplace behavior, and public plugin management come later.
+
+**Package source is separate from theme scope**:
+Every theme should have a source package, but a theme can be global, package-scoped, or widget-scoped. Do not assume a theme can only apply to the package that provides it.

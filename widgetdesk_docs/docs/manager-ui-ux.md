@@ -49,6 +49,24 @@ Package-level actions:
 
 Packages should not represent concrete widgets already placed on the desktop. That is the job of Desktop Widgets.
 
+Packages are not a cosmetic grouping. The Manager should treat packages as the primary organization model, similar to how Rainmeter users understand installed skin suites. The built-in package is only the first package, not a hardcoded label.
+
+The Manager should eventually read package information from a real package catalog:
+
+```text
+PackageCatalog
+  -> Package
+      -> Groups
+      -> Widgets
+      -> Themes
+      -> Assets
+      -> Data Providers
+      -> Actions
+      -> Default Layouts
+```
+
+Until package import exists, `WidgetDesk Core` should still be represented as a first-class package in this catalog.
+
 **Widget Group**:
 A display category inside a package. Groups help users browse and filter widgets.
 
@@ -219,6 +237,36 @@ Package cards should show:
 
 Built-in packages can be protected from removal. Imported packages can later support disable and delete flows.
 
+## Themes And Packages
+
+Themes have a source package, but their application scope is separate from their source.
+
+```text
+Theme
+  -> originPackageId
+  -> scope: global | package | widget
+  -> targetPackageIds
+  -> targetWidgetTypes
+  -> tokens
+```
+
+This means:
+
+- a theme belongs to the package that provides it
+- a theme can be global if it uses common ThemeEngine tokens
+- a theme can be package-scoped when it is designed for a specific package suite
+- a theme can be widget-scoped when it only applies to a specific widget type
+
+The Themes page should not flatten all themes into one undifferentiated list. It should show where a theme comes from and what it is intended to affect.
+
+Examples:
+
+- `macos-glass`: provided by `WidgetDesk Core`, scope `global`
+- `minimal-solid`: provided by `WidgetDesk Core`, scope `global`
+- `glass-weather-compact`: provided by a weather package, scope `widget`, target `core.weather`
+
+Package-specific themes can be shown inside both the Widget Packages page and the Themes page. The same theme should not be duplicated as separate concepts; it is one theme with source and scope metadata.
+
 ## Widget Configuration Panel
 
 When a Desktop Widget is selected, its configuration should be grouped by user tasks:
@@ -345,6 +393,8 @@ Replace the default developer table with a user-friendly Desktop Widget list. Ke
 
 Expose package metadata from PluginHost or a package catalog so the Manager can show built-in and imported packages.
 
+The package catalog must become real before Manager UI polish goes further. Hardcoded package names such as `System Widgets` are acceptable only as a temporary compatibility layer.
+
 ### Phase 5: Manager Visual Alignment
 
 Apply ThemeEngine tokens to the Manager itself so it feels like part of WidgetDesk.
@@ -354,10 +404,11 @@ Apply ThemeEngine tokens to the Manager itself so it feels like part of WidgetDe
 The next Manager slice should be a vertical tracer bullet:
 
 ```text
-Manager tab shell
-  -> Desktop Widgets page with user-facing labels
-  -> Developer page preserving current raw diagnostics
-  -> Widget Library page that can add built-in widgets
+PackageCatalog
+  -> WidgetDesk Core package metadata
+  -> Widget Library grouped by package and group
+  -> Themes grouped by source package and scope
+  -> Desktop Widgets showing source package
 ```
 
-It should not implement package import, marketplace behavior, full theme editing, or a new plugin system.
+It should not implement package import, marketplace behavior, full theme editing, or a new plugin system. It should make the built-in package model real and remove Manager hardcoding around package names and groups.

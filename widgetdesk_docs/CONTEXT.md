@@ -36,6 +36,14 @@ _Avoid_: runtime debug panel, admin console
 A distribution unit that can contain widget definitions, Web Widget assets, themes, data providers, actions, icons, previews, layouts, and documentation.
 _Avoid_: widget instance, plugin registry
 
+**Package Catalog**:
+The product-facing registry of installed Widget Packages and their widgets, groups, themes, assets, data providers, and actions.
+_Avoid_: widget registry, theme registry
+
+**Theme Scope**:
+The declared application range of a theme: global, package-level, or widget-level.
+_Avoid_: source package
+
 **Widget Group**:
 A user-facing category inside a Widget Package, such as Time And Date, System Status, Information Services, or Quick Actions.
 _Avoid_: namespace, runtime type group
