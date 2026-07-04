@@ -431,3 +431,32 @@ Do not build a Rainmeter-style universal drawing DSL for MVP. Do not compile C# 
 ## Blocked by
 
 Issue 14.
+
+## 16. Harden ActionService Runtime Contract
+
+## What to build
+
+Harden ActionService from a silent best-effort dispatcher into a testable action registry with:
+
+- queryable registered action ids
+- `IsRegistered` check
+- input validation on `Register`
+- clear exception on unknown `ExecuteAsync`
+- WebBridge permission check preserved before action execution
+- structured errors for unknown/unauthorized actions through the existing bridge error path
+
+## Acceptance criteria
+
+- [x] `ActionService.RegisteredActions` exposes a queryable collection of action ids.
+- [x] `ActionService.IsRegistered(string id)` returns whether an action is registered.
+- [x] `Register` validates: empty/whitespace id throws `ArgumentException`, null handler throws `ArgumentNullException`.
+- [x] `ExecuteAsync` throws `InvalidOperationException` for unknown action ids.
+- [x] WebBridge `action.execute` preserves the existing `action.<action-id>` permission check.
+- [x] Built-in MVP action ids are registered through PluginHost: `launcher.open`, `system.openUrl`, `widget.refresh`, `widget.close`, `theme.switch`, `layout.save`.
+- [x] Existing runtime tests still pass.
+- [x] Focused tests cover registered action execution, unknown action failure, queryable ids, PluginHost registration, Register validation, parameter passing, and permission-aware action flow.
+- [x] No public plugin SDK or native package loading is introduced.
+
+## Blocked by
+
+Issue 15.

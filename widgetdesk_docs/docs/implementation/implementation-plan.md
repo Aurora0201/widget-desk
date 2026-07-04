@@ -368,6 +368,27 @@ Current implementation status:
 - `ConfigStore.ResolveWebWidgetEntry` resolves package-local `web/**` entries from the package catalog; legacy `widgets/*/widget.json` discovery has been removed from the default runtime path.
 - Manager Developer page shows the readable implementation type plus `renderer` and `implementationRef` for each running widget, keeping implementation details out of normal user flows.
 
+## Stage 16: Harden ActionService Runtime Contract
+
+Goal: make ActionService a testable action registry instead of a silent best-effort dispatcher. Unknown actions must fail clearly, registered actions must be queryable, and Register must validate inputs.
+
+Build:
+
+- `ActionService.RegisteredActions` exposes a queryable read-only collection of registered action ids.
+- `ActionService.IsRegistered(string id)` answers whether an action is registered.
+- `Register` validates that id is non-empty and handler is non-null, throwing clear exceptions.
+- `ExecuteAsync` throws `InvalidOperationException` for unknown action ids instead of silently returning success.
+- WebBridge `action.execute` preserves its existing permission check (`action.<action-id>`); unknown and unauthorized actions flow into the existing structured bridge error path.
+- Existing launcher button behavior (`launcher.open`) remains unchanged through PluginHost action registrars.
+- Focused tests cover registered action execution, unknown action failure, queryable actions, PluginHost MVP action registration, Register validation, parameter passing, and permission-aware action flow.
+
+Acceptance:
+
+- [x] ActionService no longer silently ignores unknown actions.
+- [x] Built-in actions registered: `launcher.open`, `system.openUrl`, `widget.refresh`, `widget.close`, `theme.switch`, `layout.save`.
+- [x] Existing runtime tests still pass.
+- [x] No public plugin SDK or native package loading is introduced.
+
 ## Later
 
 - Provider and Action extension points

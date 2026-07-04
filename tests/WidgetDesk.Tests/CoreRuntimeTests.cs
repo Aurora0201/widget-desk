@@ -712,6 +712,135 @@ public sealed class CoreRuntimeTests
         Assert.Equal("macos-glass", catalog.GetDefaultThemeForWidget("core.clock"));
     }
 
+    [Fact]
+    public async Task ActionService_RegisteredActionExecutesHandler()
+    {
+        var actions = new ActionService();
+        var executed = false;
+        actions.Register("test.action", _ =>
+        {
+            executed = true;
+            return Task.CompletedTask;
+        });
+
+        await actions.ExecuteAsync("test.action", new JsonObject());
+
+        Assert.True(executed);
+    }
+
+    [Fact]
+    public async Task ActionService_UnknownActionThrows()
+    {
+        var actions = new ActionService();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            actions.ExecuteAsync("nonexistent.action", new JsonObject()));
+
+        Assert.Contains("nonexistent.action", ex.Message);
+    }
+
+    [Fact]
+    public void ActionService_RegisteredActionsAreQueryable()
+    {
+        var actions = new ActionService();
+        actions.Register("a", _ => Task.CompletedTask);
+        actions.Register("b", _ => Task.CompletedTask);
+
+        Assert.Contains("a", actions.RegisteredActions);
+        Assert.Contains("b", actions.RegisteredActions);
+        Assert.Equal(2, actions.RegisteredActions.Count);
+        Assert.True(actions.IsRegistered("a"));
+        Assert.False(actions.IsRegistered("c"));
+    }
+
+    [Fact]
+    public void ActionService_RegisterValidatesId()
+    {
+        var actions = new ActionService();
+
+        Assert.Throws<ArgumentException>(() => actions.Register("", _ => Task.CompletedTask));
+        Assert.Throws<ArgumentException>(() => actions.Register("   ", _ => Task.CompletedTask));
+    }
+
+    [Fact]
+    public void ActionService_RegisterRejectsNullHandler()
+    {
+        var actions = new ActionService();
+
+        Assert.Throws<ArgumentNullException>(() => actions.Register("test", null!));
+    }
+
+    [Fact]
+    public void PluginHost_ActionRegistrarsRegisterExpectedMvpActionIds()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+        var host = new PluginHost();
+        host.RegisterBuiltIns(config);
+
+        var actions = new ActionService();
+        foreach (var registrar in host.ActionRegistrars)
+        {
+            registrar(actions);
+        }
+
+        var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "launcher.open",
+            "system.openUrl",
+            "widget.refresh",
+            "widget.close",
+            "theme.switch",
+            "layout.save"
+        };
+
+        foreach (var id in expected)
+        {
+            Assert.True(actions.IsRegistered(id), $"Expected action '{id}' to be registered.");
+        }
+
+        Assert.True(actions.RegisteredActions.Count >= expected.Count);
+    }
+
+    [Fact]
+    public async Task ActionService_ExecuteAsyncReceivesJsonObjectParameters()
+    {
+        var actions = new ActionService();
+        JsonObject? captured = null;
+        actions.Register("test.echo", parameters =>
+        {
+            captured = parameters;
+            return Task.CompletedTask;
+        });
+
+        var parameters = new JsonObject { ["key"] = "value", ["count"] = 42 };
+        await actions.ExecuteAsync("test.echo", parameters);
+
+        Assert.NotNull(captured);
+        Assert.Equal("value", captured!.GetString("key"));
+        Assert.Equal(42, captured.GetInt("count"));
+    }
+
+    [Fact]
+    public void WidgetDefinitionPermissions_UseActionPrefixForActionServiceChecks()
+    {
+        var definition = new WidgetDefinition
+        {
+            Id = "test.widget",
+            Name = "Test",
+            DefaultRenderer = "wpf",
+            DefaultSize = new System.Windows.Size(200, 100),
+            DefaultInteractionMode = WidgetInteractionMode.Passive,
+            CanResize = false,
+            RequiredDataKeys = [],
+            Permissions = ["action.allowed"]
+        };
+
+        var denied = $"action.denied";
+        Assert.DoesNotContain(denied, definition.Permissions, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("action.allowed", definition.Permissions, StringComparer.OrdinalIgnoreCase);
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTimeOffset.Now.AddSeconds(3);

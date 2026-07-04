@@ -96,18 +96,24 @@ public sealed class ActionService
 {
     private readonly Dictionary<string, Func<JsonObject, Task>> _handlers = new(StringComparer.OrdinalIgnoreCase);
 
+    public IReadOnlyCollection<string> RegisteredActions => _handlers.Keys;
+
+    public bool IsRegistered(string id) => _handlers.ContainsKey(id);
+
     public void Register(string id, Func<JsonObject, Task> handler)
     {
+        if (string.IsNullOrWhiteSpace(id))
+            throw new ArgumentException("Action id must not be empty or whitespace.", nameof(id));
+        ArgumentNullException.ThrowIfNull(handler);
+
         _handlers[id] = handler;
     }
 
-    public Task ExecuteAsync(string id, JsonObject parameters)
+    public async Task ExecuteAsync(string id, JsonObject parameters)
     {
         if (!_handlers.TryGetValue(id, out var handler))
-        {
-            return Task.CompletedTask;
-        }
+            throw new InvalidOperationException($"Unknown action: '{id}'.");
 
-        return handler(parameters);
+        await handler(parameters);
     }
 }
