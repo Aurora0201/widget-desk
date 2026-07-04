@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "instanceId": "performance-main",
-  "widgetType": "core.performance",
-  "settings": {
-    "label": "System"
-  },
-  "themeOverrides": {}
-}

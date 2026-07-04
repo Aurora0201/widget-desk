@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "instanceId": "clock-main",
-  "widgetType": "core.clock",
-  "settings": {
-    "showSeconds": true
-  },
-  "themeOverrides": {}
-}
