@@ -841,6 +841,141 @@ public sealed class CoreRuntimeTests
         Assert.Contains("action.allowed", definition.Permissions, StringComparer.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void BuiltInPackageManifests_HaveImplementationRefPopulated()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+        var catalog = config.LoadPackageCatalog();
+
+        var nativeWidgets = catalog.WidgetDefinitions.Values
+            .Where(def => def.Renderer == "native");
+
+        foreach (var def in nativeWidgets)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(def.ImplementationRef),
+                $"Widget '{def.WidgetType}' should have implementationRef populated.");
+        }
+
+        Assert.True(catalog.WidgetDefinitions.TryGetValue("core.weather", out var weather));
+        Assert.Equal("webview2", weather.Renderer);
+        Assert.Equal("web/weather-card/index.html", weather.ImplementationRef);
+    }
+
+    [Fact]
+    public void PluginHost_RegistersBuiltInNativeImplementationRefs()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+        var host = new PluginHost();
+        host.RegisterBuiltIns(config);
+
+        Assert.True(host.NativeImplementationRegistry.ContainsKey("builtin:WidgetDesk.ClockRenderer"));
+        Assert.True(host.NativeImplementationRegistry.ContainsKey("builtin:WidgetDesk.PerformanceRenderer"));
+        Assert.True(host.NativeImplementationRegistry.ContainsKey("builtin:WidgetDesk.LauncherRenderer"));
+        Assert.True(host.NativeImplementationRegistry.ContainsKey("builtin:WidgetDesk.CalendarRenderer"));
+        Assert.Equal(4, host.NativeImplementationRegistry.Count);
+    }
+
+    [Fact]
+    public async Task NativeWidget_ResolvesRendererThroughImplementationRef()
+    {
+        await RunOnStaThreadAsync(async () =>
+        {
+            using var temp = new TempWorkspace();
+            using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+            var host = new PluginHost();
+            host.RegisterBuiltIns(config);
+            var dataHub = new DataHub(action => action());
+            var theme = new ThemeEngine(config);
+            var actions = new ActionService();
+
+            var definition = host.WidgetRegistry["core.clock"];
+            Assert.Equal("builtin:WidgetDesk.ClockRenderer", definition.ImplementationRef);
+
+            var instance = new WidgetInstance
+            {
+                InstanceId = "clock-test",
+                WidgetType = "core.clock",
+                Renderer = "wpf",
+                Bounds = new System.Windows.Rect(0, 0, 320, 150),
+                InteractionMode = WidgetInteractionMode.Passive
+            };
+            var context = new WidgetRuntimeContext(instance, definition, config, dataHub, theme, actions);
+
+            var factory = host.RendererRegistry["wpf"];
+            var renderer = factory(context);
+
+            Assert.IsType<ClockRenderer>(renderer);
+            await renderer.DisposeAsync();
+
+            var nativeFactory = host.RendererRegistry["native"];
+            var nativeRenderer = nativeFactory(context);
+
+            Assert.IsType<ClockRenderer>(nativeRenderer);
+            await nativeRenderer.DisposeAsync();
+            dataHub.Dispose();
+        });
+    }
+
+    [Fact]
+    public async Task UnknownNativeImplementationRef_ResolvesToMissingWidgetRenderer()
+    {
+        await RunOnStaThreadAsync(async () =>
+        {
+            using var temp = new TempWorkspace();
+            using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+            var host = new PluginHost();
+            host.RegisterBuiltIns(config);
+            var dataHub = new DataHub(action => action());
+            var theme = new ThemeEngine(config);
+            var actions = new ActionService();
+
+            var definition = new WidgetDefinition
+            {
+                Id = "unknown.widget",
+                Name = "Unknown",
+                DefaultRenderer = "wpf",
+                ImplementationRef = "builtin:WidgetDesk.UnknownRenderer",
+                DefaultSize = new System.Windows.Size(320, 180),
+                DefaultInteractionMode = WidgetInteractionMode.Passive,
+                CanResize = true,
+                RequiredDataKeys = [],
+                Permissions = []
+            };
+
+            var instance = new WidgetInstance
+            {
+                InstanceId = "unknown-test",
+                WidgetType = "unknown.widget",
+                Renderer = "wpf",
+                Bounds = new System.Windows.Rect(0, 0, 320, 180),
+                InteractionMode = WidgetInteractionMode.Passive
+            };
+            var context = new WidgetRuntimeContext(instance, definition, config, dataHub, theme, actions);
+
+            var factory = host.RendererRegistry["wpf"];
+            var renderer = factory(context);
+
+            Assert.IsType<MissingWidgetRenderer>(renderer);
+            await renderer.DisposeAsync();
+            dataHub.Dispose();
+        });
+    }
+
+    [Fact]
+    public void WebView2RendererRegistration_StillExists()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+        var host = new PluginHost();
+        host.RegisterBuiltIns(config);
+
+        Assert.True(host.RendererRegistry.ContainsKey("webview2"));
+        Assert.True(host.RendererRegistry.ContainsKey("wpf"));
+        Assert.True(host.RendererRegistry.ContainsKey("native"));
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTimeOffset.Now.AddSeconds(3);

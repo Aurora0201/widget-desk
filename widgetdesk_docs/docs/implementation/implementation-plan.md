@@ -401,6 +401,15 @@ Build:
 - controlled missing-implementation diagnostics when a native implementation id is unknown
 - compatibility fallback only as an explicit recovery path
 
+Current implementation status:
+
+- Implemented in this commit.
+- `PluginHost.NativeImplementationRegistry` maps `builtin:*` implementationRefs to renderer factories.
+- `RendererRegistry["wpf"]` and `RendererRegistry["native"]` both resolve through `ResolveNativeRenderer`, which uses the definition's `ImplementationRef` as the primary path, with the legacy `widgetType` switch as a named compatibility fallback.
+- Unknown `implementationRef` values produce `MissingWidgetRenderer` instead of a crash.
+- WebView2 widgets continue using `RendererRegistry["webview2"]` unchanged.
+- Five focused tests cover manifest implementationRef values, registry registration, renderer resolution, unknown implementationRef behavior, and WebView2 registration.
+
 Acceptance:
 
 - built-in native widgets still run

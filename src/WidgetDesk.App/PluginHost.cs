@@ -7,6 +7,7 @@ public sealed class PluginHost
 {
     public Dictionary<string, WidgetDefinition> WidgetRegistry { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, Func<WidgetRuntimeContext, IWidgetRenderer>> RendererRegistry { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, Func<WidgetRuntimeContext, IWidgetRenderer>> NativeImplementationRegistry { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<IDataProvider> DataProviders { get; } = [];
     public List<Action<ActionService>> ActionRegistrars { get; } = [];
 
@@ -70,16 +71,16 @@ public sealed class PluginHost
             }
         }
 
-        // Renderer registry (unchanged).
-        RendererRegistry["wpf"] = context => context.Instance.WidgetType switch
-        {
-            "core.clock" => new ClockRenderer(context),
-            "core.performance" => new PerformanceRenderer(context),
-            "core.launcher" => new LauncherRenderer(context),
-            "core.calendar" => new CalendarRenderer(context),
-            _ => new MissingWidgetRenderer(context)
-        };
-        RendererRegistry["native"] = RendererRegistry["wpf"];
+        // Register built-in native renderers by implementationRef (primary resolution path).
+        NativeImplementationRegistry["builtin:WidgetDesk.ClockRenderer"] = context => new ClockRenderer(context);
+        NativeImplementationRegistry["builtin:WidgetDesk.PerformanceRenderer"] = context => new PerformanceRenderer(context);
+        NativeImplementationRegistry["builtin:WidgetDesk.LauncherRenderer"] = context => new LauncherRenderer(context);
+        NativeImplementationRegistry["builtin:WidgetDesk.CalendarRenderer"] = context => new CalendarRenderer(context);
+
+        // Primary path: resolve native renderers through implementationRef from widget definition.
+        // WidgetType-based switch is kept as a named compatibility fallback only.
+        RendererRegistry["native"] = context => ResolveNativeRenderer(context);
+        RendererRegistry["wpf"] = context => ResolveNativeRenderer(context);
         RendererRegistry["webview2"] = context => new WebView2WidgetRenderer(context);
 
         // Data providers (unchanged).
@@ -118,6 +119,33 @@ public sealed class PluginHost
             actions.Register("theme.switch", _ => Task.CompletedTask);
             actions.Register("layout.save", _ => Task.CompletedTask);
         });
+    }
+
+    private IWidgetRenderer ResolveNativeRenderer(WidgetRuntimeContext context)
+    {
+        // Primary path: implementationRef from widget definition.
+        if (context.Definition is not null &&
+            !string.IsNullOrWhiteSpace(context.Definition.ImplementationRef))
+        {
+            if (NativeImplementationRegistry.TryGetValue(context.Definition.ImplementationRef, out var factory))
+            {
+                return factory(context);
+            }
+
+            // Unknown native implementationRef: controlled missing-widget state, not a crash.
+            return new MissingWidgetRenderer(context);
+        }
+
+        // Compatibility fallback: widgetType-based switch for definitions without implementationRef
+        // (e.g. FallbackDefinitions or legacy layout entries).
+        return context.Instance.WidgetType switch
+        {
+            "core.clock" => new ClockRenderer(context),
+            "core.performance" => new PerformanceRenderer(context),
+            "core.launcher" => new LauncherRenderer(context),
+            "core.calendar" => new CalendarRenderer(context),
+            _ => new MissingWidgetRenderer(context)
+        };
     }
 
     private void RegisterWidget(WidgetDefinition definition)

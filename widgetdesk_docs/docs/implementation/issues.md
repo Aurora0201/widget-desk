@@ -469,13 +469,13 @@ Move built-in native widget routing from a `widgetType` switch toward the same `
 
 ## Acceptance criteria
 
-- [ ] Add a native implementation registry keyed by `implementationRef`.
-- [ ] Register built-in native renderers using ids such as `builtin:WidgetDesk.ClockRenderer`.
-- [ ] Native renderer creation uses the widget definition's package manifest `implementationRef`.
-- [ ] Unknown native implementation ids produce a controlled missing-widget state or validation diagnostic, not a startup crash.
-- [ ] WebView2 widget resolution through package-local `web/**` still works.
-- [ ] Existing smoke commands and tests still pass.
-- [ ] Tests cover native implementationRef resolution and missing native implementation behavior.
+- [x] Add a native implementation registry keyed by `implementationRef`.
+- [x] Register built-in native renderers using ids such as `builtin:WidgetDesk.ClockRenderer`.
+- [x] Native renderer creation uses the widget definition's package manifest `implementationRef`.
+- [x] Unknown native implementation ids produce a controlled missing-widget state or validation diagnostic, not a startup crash.
+- [x] WebView2 widget resolution through package-local `web/**` still works.
+- [x] Existing smoke commands and tests still pass.
+- [x] Tests cover native implementationRef resolution and missing native implementation behavior.
 
 ## Suggested implementation notes
 
