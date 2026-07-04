@@ -21,6 +21,8 @@ The runtime architecture slices and MVP runtime package have initial implementat
 - [docs/manager-ui-ux.md](./docs/manager-ui-ux.md) defines the Manager product information architecture.
 - [docs/implementation/implementation-plan.md](./docs/implementation/implementation-plan.md) is the staged build plan.
 - [docs/implementation/issues.md](./docs/implementation/issues.md) breaks the plan into tracer-bullet implementation slices.
+- [docs/implementation/codex-opencode-workflow.md](./docs/implementation/codex-opencode-workflow.md) defines the Codex planning/review and OpenCode execution loop.
+- [docs/implementation/opencode-task-template.md](./docs/implementation/opencode-task-template.md) is the strict prompt template for delegated OpenCode tasks.
 - [docs/adr/](./docs/adr/) records architecture decisions that would be surprising without context.
 
 ## Reading By Task
@@ -30,6 +32,7 @@ The runtime architecture slices and MVP runtime package have initial implementat
 - Building config, theme, plugins, or actions: read `docs/config-theme-plugin-action.md`, then ADR 0008, 0009, 0010, 0011, and 0013.
 - Building Manager UI: read `docs/manager-ui-ux.md`, `CONTEXT.md`, and `docs/system-design.md`.
 - Planning implementation: read `docs/implementation/implementation-plan.md` and `docs/implementation/issues.md`.
+- Delegating implementation to OpenCode: read `docs/implementation/codex-opencode-workflow.md`, then fill `docs/implementation/opencode-task-template.md`.
 - MVP runtime package: read `docs/implementation/mvp-runtime-package.md`.
 
 ## Documentation Rules
