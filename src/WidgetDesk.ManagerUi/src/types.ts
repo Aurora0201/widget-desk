@@ -137,6 +137,8 @@ export type DeveloperWidget = {
   instanceId: string;
   widgetType: string;
   renderer: string;
+  implementationType: string;
+  implementationRef: string;
   enabled: boolean;
   locked: boolean;
   interactionMode: string;

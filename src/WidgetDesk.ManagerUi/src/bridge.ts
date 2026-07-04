@@ -92,6 +92,8 @@ function previewState() {
     enabled: true,
     locked: false,
     renderer: "wpf",
+    implementationType: "Native",
+    implementationRef: "builtin:WidgetDesk.ClockRenderer",
     interactionMode: "Passive",
     bounds: { x: 80, y: 80, width: 320, height: 150 },
     placement: { anchor: "TopLeft", offsetX: 80, offsetY: 80 },

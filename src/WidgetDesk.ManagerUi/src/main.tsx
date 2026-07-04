@@ -665,7 +665,6 @@ function DefinitionDetails({ definition, run }: { definition: WidgetDefinitionSu
         </section>
         <section className="rounded-lg border border-desk-line bg-slate-50 p-4">
           <h4 className="mb-3 text-sm font-bold">Definition details</h4>
-          <InfoRow label="Widget type" value={definition.widgetType} />
           <InfoRow label="Interaction" value={definition.interactionLabel} />
           <InfoRow label="Permissions" value={definition.permissions.length ? definition.permissions.join(", ") : "None"} />
         </section>
@@ -693,14 +692,16 @@ function Developer({ state }: { state: ManagerState }) {
       <div className="overflow-hidden rounded-lg border border-desk-line bg-white">
         <table className="w-full border-collapse text-left text-sm">
           <thead className="bg-slate-50 text-slate-700">
-            <tr><th className="p-3">InstanceId</th><th className="p-3">Type</th><th className="p-3">Renderer</th><th className="p-3">Enabled</th><th className="p-3">Interaction</th><th className="p-3">Raw bounds</th></tr>
+            <tr><th className="p-3">InstanceId</th><th className="p-3">Type</th><th className="p-3">Implementation</th><th className="p-3">Renderer</th><th className="p-3">Impl.Ref</th><th className="p-3">Enabled</th><th className="p-3">Interaction</th><th className="p-3">Raw bounds</th></tr>
           </thead>
           <tbody>
             {state.developer.runningWidgets.map((widget) => (
               <tr className="border-t border-desk-line" key={widget.instanceId}>
                 <td className="p-3">{widget.instanceId}</td>
                 <td className="p-3">{widget.widgetType}</td>
+                <td className="p-3">{widget.implementationType}</td>
                 <td className="p-3">{widget.renderer}</td>
+                <td className="p-3 font-mono text-xs">{widget.implementationRef || "-"}</td>
                 <td className="p-3">{widget.enabled ? "Yes" : "No"}</td>
                 <td className="p-3">{widget.interactionMode}</td>
                 <td className="p-3">{widget.bounds.x}, {widget.bounds.y} {widget.bounds.width}x{widget.bounds.height}</td>

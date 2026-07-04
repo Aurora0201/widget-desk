@@ -544,6 +544,12 @@ public sealed class ManagerBridge
                     widget.InstanceId,
                     widget.WidgetType,
                     widget.Renderer,
+                    implementationType = FormatImplementationType(definitions.TryGetValue(widget.WidgetType, out var developerDefinition)
+                        ? developerDefinition.DefaultRenderer
+                        : widget.Renderer),
+                    implementationRef = definitions.TryGetValue(widget.WidgetType, out var implementationDefinition)
+                        ? implementationDefinition.ImplementationRef
+                        : "",
                     widget.Enabled,
                     widget.Locked,
                     widget.ThemeId,
@@ -726,6 +732,13 @@ public sealed class ManagerBridge
         };
 
         return $"{label} ({width:0}x{height:0})";
+    }
+
+    private static string FormatImplementationType(string renderer)
+    {
+        return renderer.Equals("webview2", StringComparison.OrdinalIgnoreCase)
+            ? "WebView2"
+            : "Native";
     }
 
     private async Task UpdateDesktopWidgetAsync(JsonObject? parameters)

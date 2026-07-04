@@ -282,17 +282,17 @@ This is a Manager-only architecture decision. It does not make WebView2 the appl
 
 ## Acceptance criteria
 
-- [ ] Add `src/WidgetDesk.ManagerUi` with React, Vite, TypeScript, Tailwind CSS v4, and lucide-react.
-- [ ] Wire Tailwind through `@tailwindcss/vite`.
-- [ ] Use lucide-react icons for Manager navigation, actions, status chips, and controls.
-- [ ] Build React static assets and load them from `ManagerWindow` through WebView2.
-- [ ] Add a `ManagerBridge` protocol for `manager.getState`, `manager.switchPackageTheme`, `manager.reloadLayout`, `manager.openConfigFolder`, `manager.addWidget`, `manager.updateDesktopWidget`, and `manager.removeDesktopWidget`.
-- [ ] React Overview shows installed skin packages first and lists package-owned themes under each package.
-- [ ] Manager UI styles use Tailwind utilities; global CSS remains limited to Tailwind import, theme tokens, and base styles.
-- [ ] Commit or otherwise package `dist/` so the WPF app can load the Manager UI without a frontend dev server.
-- [ ] React UI receives state snapshots from C# and does not directly access local files or runtime objects.
-- [ ] Web Widget `WebBridge` remains separate from Manager `ManagerBridge`.
-- [ ] Existing smoke commands and tests still pass.
+- [x] Add `src/WidgetDesk.ManagerUi` with React, Vite, TypeScript, Tailwind CSS v4, and lucide-react.
+- [x] Wire Tailwind through `@tailwindcss/vite`.
+- [x] Use lucide-react icons for Manager navigation, actions, status chips, and controls.
+- [x] Build React static assets and load them from `ManagerWindow` through WebView2.
+- [x] Add a `ManagerBridge` protocol for `manager.getState`, `manager.switchPackageTheme`, `manager.reloadLayout`, `manager.openConfigFolder`, `manager.addWidget`, `manager.updateDesktopWidget`, and `manager.removeDesktopWidget`.
+- [x] React Overview shows installed skin packages first and lists package-owned themes under each package.
+- [x] Manager UI styles use Tailwind utilities; global CSS remains limited to Tailwind import, theme tokens, and base styles.
+- [x] Commit or otherwise package `dist/` so the WPF app can load the Manager UI without a frontend dev server.
+- [x] React UI receives state snapshots from C# and does not directly access local files or runtime objects.
+- [x] Web Widget `WebBridge` remains separate from Manager `ManagerBridge`.
+- [x] Existing smoke commands and tests still pass.
 
 ## Suggested implementation notes
 
@@ -361,7 +361,7 @@ ManagerState
 - [x] Ensure every widget has at least one size preset.
 - [x] Add `defaultSizePresetId` and validate that it references an existing preset.
 - [x] Store selected size preset on each Widget Instance or layout item.
-- [ ] Remove free width and height editing from normal Manager UI.
+- [x] Remove free width and height editing from normal Manager UI.
 - [x] Allow users to switch size preset in Running Widgets instance configuration.
 - [x] Store placement as anchor + offset for each instance.
 - [x] Migrate or derive anchor + offset from existing absolute bounds.
@@ -378,8 +378,8 @@ ManagerState
 - [x] Add `manager.switchInstanceTheme` for changing an existing instance's package theme.
 - [x] Add `manager.setPackageDefaultTheme` and ensure it affects only future instances.
 - [x] Ensure `manager.addWidget` accepts an optional `themeId` chosen before adding.
-- [ ] Keep Manager UI light/dark mode separate from desktop widget package themes.
-- [ ] Keep raw bounds visible only in Developer diagnostics.
+- [x] Keep Manager UI light/dark mode separate from desktop widget package themes.
+- [x] Keep raw bounds visible only in Developer diagnostics.
 - [x] Existing smoke commands and tests still pass.
 
 Current implementation status:
@@ -417,10 +417,10 @@ Do not build a Rainmeter-style universal drawing DSL for MVP. Do not compile C# 
 - [x] Supported renderer values are `native` and `webview2`.
 - [x] Built-in widgets use package manifests plus built-in native implementation references.
 - [x] Web widgets use `implementationRef` paths under `packages/<id>/web/**`.
-- [ ] Native public packages are documented as compiled `native/*.dll` assemblies built against a future WidgetDesk SDK.
-- [ ] Manager shows implementation type only in advanced or developer details.
-- [ ] Existing built-in widgets and WebView2 widgets still run.
-- [ ] Existing smoke commands and tests still pass.
+- [x] Native public packages are documented as compiled `native/*.dll` assemblies built against a future WidgetDesk SDK.
+- [x] Manager shows implementation type only in advanced or developer details.
+- [x] Existing built-in widgets and WebView2 widgets still run.
+- [x] Existing smoke commands and tests still pass.
 
 ## Suggested implementation notes
 

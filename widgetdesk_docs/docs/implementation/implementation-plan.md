@@ -311,7 +311,7 @@ dotnet test tests\WidgetDesk.Tests\WidgetDesk.Tests.csproj
 
 Goal: align Manager and runtime models with package-tree browsing, author-defined size presets, anchor + offset placement, and lightweight desktop layout actions.
 
-Status: layout contract implementation complete. `layout.json` persists `selectedSizePresetId` and `placement`, legacy bounds-only layouts are normalized on load, ManagerBridge writes size preset and placement through task-specific commands, and runtime bounds are derived from the selected size preset plus placement for compatibility with the current WPF window pipeline. Remaining polish is UI audit: keep raw bounds out of normal Manager pages and keep Manager UI light/dark mode separate from desktop widget package themes.
+Status: implementation and UI audit complete. `layout.json` persists `selectedSizePresetId` and `placement`, legacy bounds-only layouts are normalized on load, ManagerBridge writes size preset and placement through task-specific commands, and runtime bounds are derived from the selected size preset plus placement for compatibility with the current WPF window pipeline. Normal Manager pages show placement as anchor + offset and use size preset selection instead of arbitrary width and height input. Manager UI light/dark mode is a separate concern from desktop widget package themes — the Manager uses a fixed light theme and has no theme toggle that could affect widget instances. Raw bounds are visible only in the Developer diagnostics page.
 
 Build:
 
@@ -366,6 +366,7 @@ Current implementation status:
 - Native built-ins use package metadata plus trusted built-in C# renderers.
 - `core.weather` uses `renderer: "webview2"` and `implementationRef: "web/weather-card/index.html"`.
 - `ConfigStore.ResolveWebWidgetEntry` resolves package-local `web/**` entries from the package catalog; legacy `widgets/*/widget.json` discovery has been removed from the default runtime path.
+- Manager Developer page shows the readable implementation type plus `renderer` and `implementationRef` for each running widget, keeping implementation details out of normal user flows.
 
 ## Later
 

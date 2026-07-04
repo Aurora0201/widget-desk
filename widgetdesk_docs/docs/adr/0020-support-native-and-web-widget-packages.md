@@ -119,4 +119,4 @@ Web widgets use WebBridge for DataHub reads and ActionService calls. They must n
 
 ## Current Implementation
 
-As of commit `54733e2`, built-in widgets are described by `src/WidgetDesk.App/defaults/packages/widgetdesk-core/widgets/*.json`. Native built-ins use package metadata plus trusted built-in C# renderers. The built-in weather widget uses `renderer: "webview2"` with `implementationRef: "web/weather-card/index.html"`, and `ConfigStore.ResolveWebWidgetEntry` resolves package-local `web/**` entries from the package catalog.
+As of commit `54733e2`, built-in widgets are described by `src/WidgetDesk.App/defaults/packages/widgetdesk-core/widgets/*.json`. Native built-ins use package metadata plus trusted built-in C# renderers. The built-in weather widget uses `renderer: "webview2"` with `implementationRef: "web/weather-card/index.html"`, and `ConfigStore.ResolveWebWidgetEntry` resolves package-local `web/**` entries from the package catalog. Public native package loading remains future SDK work.
