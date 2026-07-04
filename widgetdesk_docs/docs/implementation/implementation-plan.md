@@ -403,7 +403,7 @@ Build:
 
 Current implementation status:
 
-- Implemented in this commit.
+- Implemented as the built-in native `implementationRef` routing layer.
 - `PluginHost.NativeImplementationRegistry` maps `builtin:*` implementationRefs to renderer factories.
 - `RendererRegistry["wpf"]` and `RendererRegistry["native"]` both resolve through `ResolveNativeRenderer`, which uses the definition's `ImplementationRef` as the primary path, with the legacy `widgetType` switch as a named compatibility fallback.
 - Unknown `implementationRef` values produce `MissingWidgetRenderer` instead of a crash.
@@ -420,6 +420,16 @@ Acceptance:
 ## Stage 18: Define The WidgetDesk Native SDK Contract
 
 Goal: create a narrow, versioned contract that trusted native DLL packages can compile against.
+
+Current implementation status:
+
+- Implemented as a separate SDK contract project.
+- `src/WidgetDesk.Sdk/WidgetDesk.Sdk.csproj` targets `net10.0` with no WPF dependency and no reference to `WidgetDesk.App`.
+- Contracts defined: `INativeWidgetPackage` (entrypoint), `INativePackageRegistrationContext` (capability registration), `IWidgetRendererFactory` (renderer factory), `IWidgetRenderer` (renderer lifecycle), `IWidgetContext` (minimal widget info).
+- Diagnostics: `PackageLoadDiagnostic` record with `PackageLoadOutcome` enum (Success, MissingEntrypoint, SdkVersionMismatch, LoadException, DuplicateRegistration), `SdkVersionMismatchDiagnostic` record with `SdkVersionMismatchKind` (PackageTooNew, PackageTooOld, UnknownPackageVersion).
+- Version metadata: `WidgetDeskSdkInfo` with `Version` (1.0.0), `MinimumSupportedVersion`, and `SdkName`.
+- XML comments throughout the SDK state that native packages are trusted code and must use the SDK registration context instead of app internals or raw package filesystem access.
+- `SdkContractTests` proves a sample native package (`SampleNativePackage`) implements `INativeWidgetPackage`, registers renderer, data provider, and action capabilities through `FakeRegistrationContext`, and that the SDK project does not reference app internals.
 
 Build:
 

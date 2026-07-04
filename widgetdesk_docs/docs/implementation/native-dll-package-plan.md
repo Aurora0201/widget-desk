@@ -18,7 +18,8 @@ The implementation side is still mostly built-in:
 - `PluginHost.RegisterBuiltIns` registers trusted C# renderers, data providers, and actions.
 - native built-in widgets use `implementationRef` as metadata, but renderer creation still depends on a `widgetType` switch.
 - `FallbackDefinitions` still provide compatibility widget definitions if the built-in package is missing.
-- there is no SDK assembly, no native package entrypoint contract, no assembly loader, and no package diagnostics for load failures.
+- `WidgetDesk.Sdk` now defines the native package entrypoint, registration context, renderer factory, renderer lifecycle, widget context, SDK version metadata, and native package load diagnostic shapes.
+- there is no assembly loader yet, and runtime package diagnostics for actual DLL load failures are still planned for Stage 19.
 
 ## Target Shape
 
@@ -150,6 +151,8 @@ Acceptance:
 
 Purpose: create the stable minimum contract a native DLL can compile against.
 
+Status: complete. `src/WidgetDesk.Sdk` is a separate `net10.0` SDK contract project with no WPF or `WidgetDesk.App` reference. `SdkContractTests` compile a sample package against the SDK and verify the SDK stays independent from app internals.
+
 Build:
 
 - add `WidgetDesk.Sdk` or a clearly named SDK contract assembly
@@ -218,4 +221,3 @@ Acceptance:
 - Should native package unload be supported in the first implementation, or should package changes require app restart?
 - How much WPF surface should the SDK expose to renderer authors?
 - Should trusted native package loading be user-config gated, package-manifest gated, or both?
-

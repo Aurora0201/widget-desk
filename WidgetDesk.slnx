@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/WidgetDesk.App/WidgetDesk.App.csproj" />
     <Project Path="src/WidgetDesk.Core/WidgetDesk.Core.csproj" />
+    <Project Path="src/WidgetDesk.Sdk/WidgetDesk.Sdk.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/WidgetDesk.Tests/WidgetDesk.Tests.csproj" />

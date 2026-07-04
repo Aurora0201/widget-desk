@@ -495,13 +495,13 @@ Create a narrow, versioned SDK contract that trusted native DLL packages can com
 
 ## Acceptance criteria
 
-- [ ] Add `WidgetDesk.Sdk` or an equivalent SDK contract assembly.
-- [ ] Define a native package entrypoint contract.
-- [ ] Define a package registration context for renderer/provider/action registration.
-- [ ] Define a renderer factory contract that does not expose `ConfigStore`, `ManagerBridge`, or raw WPF windows.
-- [ ] Define SDK version metadata and mismatch diagnostic shape.
-- [ ] Add an in-repo sample or test package that compiles against the SDK contract.
-- [ ] Docs state native packages are trusted code, not a sandbox.
+- [x] Add `WidgetDesk.Sdk` or an equivalent SDK contract assembly.
+- [x] Define a native package entrypoint contract.
+- [x] Define a package registration context for renderer/provider/action registration.
+- [x] Define a renderer factory contract that does not expose `ConfigStore`, `ManagerBridge`, or raw WPF windows.
+- [x] Define SDK version metadata and mismatch diagnostic shape.
+- [x] Add an in-repo sample or test package that compiles against the SDK contract.
+- [x] Docs state native packages are trusted code, not a sandbox.
 
 ## Suggested implementation notes
 
