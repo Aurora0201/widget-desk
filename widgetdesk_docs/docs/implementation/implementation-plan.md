@@ -389,11 +389,85 @@ Acceptance:
 - [x] Existing runtime tests still pass.
 - [x] No public plugin SDK or native package loading is introduced.
 
+## Stage 17: Resolve Native Built-Ins By Implementation Reference
+
+Goal: move built-in native widget routing from a `widgetType` switch toward the same `implementationRef` resolution model that external native packages will use.
+
+Build:
+
+- native implementation registry keyed by `implementationRef`
+- built-in renderer registrations for ids such as `builtin:WidgetDesk.ClockRenderer`
+- native renderer creation through package manifest `implementationRef`
+- controlled missing-implementation diagnostics when a native implementation id is unknown
+- compatibility fallback only as an explicit recovery path
+
+Acceptance:
+
+- built-in native widgets still run
+- an unknown built-in native `implementationRef` produces a missing-widget state, not a crash
+- WebView2 widgets still resolve package-local `web/**` entries
+- tests cover native implementationRef resolution and missing implementation behavior
+
+## Stage 18: Define The WidgetDesk Native SDK Contract
+
+Goal: create a narrow, versioned contract that trusted native DLL packages can compile against.
+
+Build:
+
+- `WidgetDesk.Sdk` or equivalent SDK contract assembly
+- package entrypoint contract
+- package registration context
+- renderer factory contract
+- diagnostics and SDK version metadata
+- documentation for what native package DLLs may and may not access
+
+Acceptance:
+
+- an in-repo sample or test package can compile against the SDK contract
+- app internals are not required to register a renderer
+- SDK version mismatch has a clear diagnostic shape
+- docs state native packages are trusted code, not a sandbox
+
+## Stage 19: Load Trusted Native Package DLLs
+
+Goal: load package-local `native/*.dll` assemblies and let trusted packages register runtime capabilities.
+
+Build:
+
+- `NativePackageLoader`
+- `AssemblyLoadContext` based package assembly loading
+- declared native entrypoint discovery
+- renderer/provider/action registration through SDK context
+- diagnostics for missing DLL, missing entrypoint, version mismatch, load exception, and duplicate registration
+
+Acceptance:
+
+- a local package with `native/*.dll` can register a renderer
+- failed native loading does not crash startup
+- Developer diagnostics show native package load results
+- untrusted or unknown native packages are disabled or restricted until trust policy exists
+
+## Stage 20: Package Trust, Compatibility, And Publish Behavior
+
+Goal: make native package loading operationally safe enough for controlled use.
+
+Build:
+
+- explicit trust policy for native packages
+- compatibility fields such as SDK version and minimum WidgetDesk version
+- publish and first-run seeding support for package `native/**` files
+- native package install, disable, rollback, and diagnostics runbook
+
+Acceptance:
+
+- packages without native trust are not loaded by default
+- protected built-in packages can load trusted built-in native implementations
+- published MVP package preserves native package files
+- docs explain trust, compatibility, crash risk, and rollback
+
 ## Later
 
 - Provider and Action extension points
-- Native Widget Package SDK
-- trusted native package loading from `native/*.dll`
 - package signing and compatibility policy
 - WorkerW / Progman desktop-layer experiment
 - advanced partial click-through

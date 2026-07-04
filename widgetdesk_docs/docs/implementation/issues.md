@@ -460,3 +460,108 @@ Harden ActionService from a silent best-effort dispatcher into a testable action
 ## Blocked by
 
 Issue 15.
+
+## 17. Resolve Native Built-Ins By Implementation Reference
+
+## What to build
+
+Move built-in native widget routing from a `widgetType` switch toward the same `implementationRef` resolution model that external native packages will use.
+
+## Acceptance criteria
+
+- [ ] Add a native implementation registry keyed by `implementationRef`.
+- [ ] Register built-in native renderers using ids such as `builtin:WidgetDesk.ClockRenderer`.
+- [ ] Native renderer creation uses the widget definition's package manifest `implementationRef`.
+- [ ] Unknown native implementation ids produce a controlled missing-widget state or validation diagnostic, not a startup crash.
+- [ ] WebView2 widget resolution through package-local `web/**` still works.
+- [ ] Existing smoke commands and tests still pass.
+- [ ] Tests cover native implementationRef resolution and missing native implementation behavior.
+
+## Suggested implementation notes
+
+- Start with built-in renderers only; do not load external DLLs in this issue.
+- Keep user-facing Manager flows free of implementation ids.
+- Developer diagnostics may show renderer, implementation type, and implementationRef.
+
+## Blocked by
+
+Issue 16.
+
+## 18. Define The WidgetDesk Native SDK Contract
+
+## What to build
+
+Create a narrow, versioned SDK contract that trusted native DLL packages can compile against without referencing app internals.
+
+## Acceptance criteria
+
+- [ ] Add `WidgetDesk.Sdk` or an equivalent SDK contract assembly.
+- [ ] Define a native package entrypoint contract.
+- [ ] Define a package registration context for renderer/provider/action registration.
+- [ ] Define a renderer factory contract that does not expose `ConfigStore`, `ManagerBridge`, or raw WPF windows.
+- [ ] Define SDK version metadata and mismatch diagnostic shape.
+- [ ] Add an in-repo sample or test package that compiles against the SDK contract.
+- [ ] Docs state native packages are trusted code, not a sandbox.
+
+## Suggested implementation notes
+
+- Prefer the smallest usable contract over exposing existing app classes wholesale.
+- Do not support public third-party loading yet.
+- Avoid committing generated package build output.
+
+## Blocked by
+
+Issue 17.
+
+## 19. Load Trusted Native Package DLLs
+
+## What to build
+
+Load package-local `native/*.dll` assemblies for trusted packages and let them register capabilities through the SDK context.
+
+## Acceptance criteria
+
+- [ ] Add `NativePackageLoader`.
+- [ ] Use `AssemblyLoadContext` for package assembly loading.
+- [ ] Discover a declared entrypoint type from package metadata or native package metadata.
+- [ ] Native package entrypoints can register renderer factories.
+- [ ] Diagnostics cover missing DLL, missing entrypoint, version mismatch, load exception, and duplicate registration.
+- [ ] Failed native loading does not crash startup.
+- [ ] Developer diagnostics expose native package load results.
+- [ ] Untrusted or unknown native packages are disabled or restricted until trust policy exists.
+
+## Suggested implementation notes
+
+- Keep same-process loading explicitly trusted.
+- Package unload can be deferred if it would complicate the first vertical slice.
+- Do not implement marketplace, package signing, or remote package install in this issue.
+
+## Blocked by
+
+Issue 18.
+
+## 20. Package Trust, Compatibility, And Publish Behavior
+
+## What to build
+
+Make native package loading operationally safe enough for controlled local use.
+
+## Acceptance criteria
+
+- [ ] Add an explicit trust policy for native packages.
+- [ ] Packages without native trust are not loaded by default.
+- [ ] Protected built-in packages can load trusted built-in native implementations.
+- [ ] Package metadata records SDK version and minimum WidgetDesk version.
+- [ ] `scripts/publish-mvp.ps1` and first-run seeding preserve package `native/**` files.
+- [ ] Docs explain installing, disabling, rolling back, and diagnosing native packages.
+- [ ] Existing smoke commands and tests still pass.
+
+## Suggested implementation notes
+
+- Trust policy can be local and conservative for the first pass.
+- Package signing and marketplace policy remain later work.
+- Keep user-writable package state outside the publish directory.
+
+## Blocked by
+
+Issue 19.

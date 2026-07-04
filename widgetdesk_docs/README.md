@@ -23,6 +23,7 @@ The runtime architecture slices and MVP runtime package have initial implementat
 - [docs/implementation/issues.md](./docs/implementation/issues.md) breaks the plan into tracer-bullet implementation slices.
 - [docs/implementation/codex-opencode-workflow.md](./docs/implementation/codex-opencode-workflow.md) defines the Codex planning/review and OpenCode execution loop.
 - [docs/implementation/opencode-task-template.md](./docs/implementation/opencode-task-template.md) is the strict prompt template for delegated OpenCode tasks.
+- [docs/implementation/native-dll-package-plan.md](./docs/implementation/native-dll-package-plan.md) plans the path from built-in native implementations to trusted `native/*.dll` package loading.
 - [docs/adr/](./docs/adr/) records architecture decisions that would be surprising without context.
 
 ## Reading By Task
@@ -33,6 +34,7 @@ The runtime architecture slices and MVP runtime package have initial implementat
 - Building Manager UI: read `docs/manager-ui-ux.md`, `CONTEXT.md`, and `docs/system-design.md`.
 - Planning implementation: read `docs/implementation/implementation-plan.md` and `docs/implementation/issues.md`.
 - Delegating implementation to OpenCode: read `docs/implementation/codex-opencode-workflow.md`, then fill `docs/implementation/opencode-task-template.md`.
+- Planning native package loading: read `docs/implementation/native-dll-package-plan.md` and ADR 0020.
 - MVP runtime package: read `docs/implementation/mvp-runtime-package.md`.
 
 ## Documentation Rules

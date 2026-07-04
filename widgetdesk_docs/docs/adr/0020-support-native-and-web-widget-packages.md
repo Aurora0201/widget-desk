@@ -68,6 +68,8 @@ WidgetDesk SDK interfaces
 
 Native packages are trusted code. MVP can support built-in native packages first and defer public third-party native loading until versioning, signing, diagnostics, and crash behavior are ready.
 
+The migration from built-in native implementations to package DLL loading is planned in `docs/implementation/native-dll-package-plan.md`. The key sequence is: first resolve built-in native renderers by `implementationRef`, then define a narrow WidgetDesk SDK contract, then load trusted `native/*.dll` assemblies, and only then add trust and compatibility policy.
+
 ## Web Widget Package
 
 Web packages ship local WebView2 assets.
