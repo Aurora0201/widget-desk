@@ -849,7 +849,10 @@ public sealed class CoreRuntimeTests
         var catalog = config.LoadPackageCatalog();
 
         var nativeWidgets = catalog.WidgetDefinitions.Values
-            .Where(def => def.Renderer == "native");
+            .Where(def => def.Renderer == "native")
+            .ToList();
+
+        Assert.NotEmpty(nativeWidgets);
 
         foreach (var def in nativeWidgets)
         {
@@ -875,6 +878,14 @@ public sealed class CoreRuntimeTests
         Assert.True(host.NativeImplementationRegistry.ContainsKey("builtin:WidgetDesk.LauncherRenderer"));
         Assert.True(host.NativeImplementationRegistry.ContainsKey("builtin:WidgetDesk.CalendarRenderer"));
         Assert.Equal(4, host.NativeImplementationRegistry.Count);
+
+        foreach (var definition in host.WidgetRegistry.Values.Where(definition => definition.DefaultRenderer == "wpf"))
+        {
+            Assert.False(string.IsNullOrWhiteSpace(definition.ImplementationRef));
+            Assert.True(
+                host.NativeImplementationRegistry.ContainsKey(definition.ImplementationRef),
+                $"Expected native implementation '{definition.ImplementationRef}' for '{definition.Id}' to be registered.");
+        }
     }
 
     [Fact]
@@ -914,6 +925,50 @@ public sealed class CoreRuntimeTests
 
             Assert.IsType<ClockRenderer>(nativeRenderer);
             await nativeRenderer.DisposeAsync();
+            dataHub.Dispose();
+        });
+    }
+
+    [Fact]
+    public async Task NativeWidget_ImplementationRefIsPrimaryOverWidgetTypeFallback()
+    {
+        await RunOnStaThreadAsync(async () =>
+        {
+            using var temp = new TempWorkspace();
+            using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+            var host = new PluginHost();
+            host.RegisterBuiltIns(config);
+            var dataHub = new DataHub(action => action());
+            var theme = new ThemeEngine(config);
+            var actions = new ActionService();
+
+            var definition = new WidgetDefinition
+            {
+                Id = "core.performance",
+                Name = "Performance",
+                DefaultRenderer = "wpf",
+                ImplementationRef = "builtin:WidgetDesk.ClockRenderer",
+                DefaultSize = new System.Windows.Size(320, 150),
+                DefaultInteractionMode = WidgetInteractionMode.Passive,
+                CanResize = true,
+                RequiredDataKeys = [],
+                Permissions = []
+            };
+
+            var instance = new WidgetInstance
+            {
+                InstanceId = "implementation-ref-primary-test",
+                WidgetType = "core.performance",
+                Renderer = "wpf",
+                Bounds = new System.Windows.Rect(0, 0, 320, 150),
+                InteractionMode = WidgetInteractionMode.Passive
+            };
+            var context = new WidgetRuntimeContext(instance, definition, config, dataHub, theme, actions);
+
+            var renderer = host.RendererRegistry["wpf"](context);
+
+            Assert.IsType<ClockRenderer>(renderer);
+            await renderer.DisposeAsync();
             dataHub.Dispose();
         });
     }
