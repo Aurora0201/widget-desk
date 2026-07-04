@@ -268,6 +268,41 @@ public sealed class NativePackageLoaderTests
     }
 
     [Fact]
+    public async Task SdkRegistrationContext_BridgesDataProviderIntoDataHub()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+        var host = new PluginHost();
+        host.RegisterBuiltIns(config);
+
+        var diagnostics = new List<PackageLoadDiagnostic>();
+        var context = new SdkRegistrationContext(host, "test-package", diagnostics);
+
+        context.RegisterDataProvider("test.nativeProvider", ["test.native.value"]);
+
+        var provider = Assert.Single(host.DataProviders, provider => provider.Id == "test.nativeProvider");
+        Assert.Contains("test.native.value", provider.Keys);
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(PackageLoadOutcome.Success, diagnostic.Outcome);
+        Assert.DoesNotContain("not yet implemented", diagnostic.Message, StringComparison.OrdinalIgnoreCase);
+
+        using var hub = new DataHub(action => action());
+        hub.RegisterProvider(provider);
+
+        var result = new TaskCompletionSource<DataSnapshot>();
+        using var subscription = hub.Subscribe(
+            "test.native.value",
+            new JsonObject(),
+            snapshot => result.TrySetResult(snapshot));
+
+        var snapshot = await result.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.Equal("test.native.value", snapshot.Key);
+        Assert.Equal("test.nativeProvider", snapshot.Source);
+        Assert.Equal(DataFreshness.Error, snapshot.Freshness);
+        Assert.Equal("NativeProviderReadNotImplemented", snapshot.Error);
+    }
+
+    [Fact]
     public void SdkWidgetContext_ExposesWidgetInfo()
     {
         var instance = new WidgetInstance

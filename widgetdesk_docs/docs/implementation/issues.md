@@ -529,14 +529,14 @@ Load package-local `native/*.dll` assemblies for trusted packages and let them r
 - [x] Failed native loading does not crash startup.
 - [x] Developer diagnostics expose native package load results.
 - [x] Untrusted or unknown native packages are disabled or restricted until trust policy exists.
-- [ ] Native data provider registration is bridged into `DataHub` providers.
+- [x] Native data provider registration is bridged into `DataHub` providers.
 
 ## Suggested implementation notes
 
 - Keep same-process loading explicitly trusted.
 - Package unload can be deferred if it would complicate the first vertical slice.
 - Do not implement marketplace, package signing, or remote package install in this issue.
-- The first implementation bridges renderers and actions; data provider registration is recorded diagnostically and should be wired in a follow-up once the provider contract is designed.
+- SDK data provider registration now adds an `IDataProvider` to `PluginHost.DataProviders`. SDK v1 only declares provider metadata, so reads return `NativeProviderReadNotImplemented` until a read callback contract is added.
 
 ## Blocked by
 

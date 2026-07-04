@@ -1,6 +1,7 @@
 using System.IO;
 using System.Reflection;
 using System.Runtime.Loader;
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using WidgetDesk.Sdk;
@@ -250,10 +251,11 @@ public sealed class SdkRegistrationContext : Sdk.INativePackageRegistrationConte
 
     public void RegisterDataProvider(string providerId, IReadOnlyCollection<string> dataKeys)
     {
+        _pluginHost.DataProviders.Add(new SdkRegisteredDataProvider(providerId, dataKeys));
         _diagnostics.Add(new PackageLoadDiagnostic(
             _packageId,
             PackageLoadOutcome.Success,
-            $"Data provider '{providerId}' registered for keys: {string.Join(", ", dataKeys)}. (Wire-in not yet implemented.)"));
+            $"Data provider '{providerId}' registered for keys: {string.Join(", ", dataKeys)}."));
     }
 
     public void RegisterAction(string actionId, Func<IReadOnlyDictionary<string, object?>, Task> handler)
@@ -262,6 +264,30 @@ public sealed class SdkRegistrationContext : Sdk.INativePackageRegistrationConte
         {
             actions.Register(actionId, parameters => handler(parameters));
         });
+    }
+}
+
+public sealed class SdkRegisteredDataProvider : IDataProvider
+{
+    public SdkRegisteredDataProvider(string providerId, IReadOnlyCollection<string> keys)
+    {
+        Id = providerId;
+        Keys = keys.Where(key => !string.IsNullOrWhiteSpace(key))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    public string Id { get; }
+    public IReadOnlyCollection<string> Keys { get; }
+    public TimeSpan DefaultRefreshInterval => TimeSpan.FromMinutes(5);
+
+    public Task<DataSnapshot> ReadAsync(string key, JsonObject parameters, CancellationToken cancellationToken)
+    {
+        var error = Keys.Contains(key, StringComparer.OrdinalIgnoreCase)
+            ? "NativeProviderReadNotImplemented"
+            : "UnsupportedKey";
+        var snapshot = new DataSnapshot(key, null, DateTimeOffset.Now, DataFreshness.Error, Id, error);
+        return Task.FromResult(snapshot);
     }
 }
 

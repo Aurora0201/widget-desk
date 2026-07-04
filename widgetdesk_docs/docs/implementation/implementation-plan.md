@@ -461,19 +461,18 @@ Current implementation status:
 - `SdkRegistrationContext` bridges `INativePackageRegistrationContext` into PluginHost registries:
   - `RegisterRenderer` to `PluginHost.NativeImplementationRegistry` via `SdkWidgetRendererAdapter`
   - `RegisterAction` to `PluginHost.ActionRegistrars` via adapter
-  - `RegisterDataProvider` is recorded as diagnostic-only for this pass
+  - `RegisterDataProvider` to `PluginHost.DataProviders` via `SdkRegisteredDataProvider`
 - Records `PackageLoadDiagnostic` for Success, missing DLL, MissingEntrypoint, SdkVersionMismatch, LoadException, and DuplicateRegistration.
 - `PluginHost` and `AppHost` expose native package diagnostics.
 - Manager Developer diagnostics now include a native package diagnostics table.
 - `AppHost.StartAsync` wires the loader after `RegisterBuiltIns`, before `_runtime.StartAsync`.
 - Loader does not throw from the normal startup path; errors are captured as diagnostics.
-- Tests cover protected package gating, missing native directory, missing entrypoint, duplicate renderer registration, action bridge, SDK context bridge, startup non-throw behavior, and a real temporary native DLL registering a renderer.
+- Tests cover protected package gating, missing native directory, missing entrypoint, duplicate renderer registration, action bridge, data provider bridge into `DataHub`, SDK context bridge, startup non-throw behavior, and a real temporary native DLL registering a renderer.
 - `SdkWidgetRendererAdapter` wraps `Sdk.IWidgetRenderer` into the app's `IWidgetRenderer` with a placeholder WPF `Border` + `TextBlock` view.
 - `SdkWidgetContext` adapts `WidgetRuntimeContext` to `Sdk.IWidgetContext`.
+- `SdkRegisteredDataProvider` exposes SDK-declared data keys through `DataHub`; because SDK v1 only declares provider metadata and has no read callback yet, reads return a provider-scoped `NativeProviderReadNotImplemented` error instead of `ProviderUnavailable`.
 
 Not yet implemented (remaining Stage 19 gaps):
-- Full SDK data provider wire-in.
-- Trust policy for non-protected packages beyond the current protected-package gate; this remains Stage 20 scope.
 - A real protected package with a `native/*.dll` entrypoint in the built-in distribution.
 
 Build:
@@ -490,7 +489,7 @@ Acceptance:
 - [x] failed native loading does not crash startup
 - [x] Developer diagnostics show native package load results
 - [x] untrusted or unknown native packages are disabled or restricted until trust policy exists
-- [ ] native data provider bridge is implemented beyond diagnostics
+- [x] native data provider bridge is implemented beyond diagnostics
 
 ## Stage 20: Package Trust, Compatibility, And Publish Behavior
 
