@@ -565,6 +565,28 @@ public sealed class CoreRuntimeTests
     }
 
     [Fact]
+    public void ConfigStore_FirstRunSeedsPackageNativeFilesFromBundledDefaults()
+    {
+        using var temp = new TempWorkspace();
+        var bundledDefaults = Path.Combine(temp.Path, "bundled-defaults");
+        var bundledPackage = Path.Combine(bundledDefaults, "packages", "sample-native");
+        Directory.CreateDirectory(Path.Combine(bundledPackage, "native", "runtimes", "win-x64"));
+        File.WriteAllText(Path.Combine(bundledPackage, "package.json"),
+            """{"id":"sample-native","displayName":"Sample Native","protected":true,"nativeTrust":"trusted","sdkVersion":"1.0.0","minimumWidgetDeskVersion":"0.1.0","widgetDefinitionIds":[],"themeIds":[]}""");
+        File.WriteAllText(Path.Combine(bundledPackage, "native", "Sample.WidgetDesk.dll"), "placeholder");
+        File.WriteAllText(Path.Combine(bundledPackage, "native", "runtimes", "win-x64", "native.deps.json"), "{}");
+
+        using var config = new ConfigStore(
+            Path.Combine(temp.Path, "user-data"),
+            Dispatcher.CurrentDispatcher,
+            bundledDefaults);
+
+        var userPackage = Path.Combine(config.PackagesDirectory, "sample-native");
+        Assert.True(File.Exists(Path.Combine(userPackage, "native", "Sample.WidgetDesk.dll")));
+        Assert.True(File.Exists(Path.Combine(userPackage, "native", "runtimes", "win-x64", "native.deps.json")));
+    }
+
+    [Fact]
     public void ConfigStore_ResetUserConfig_RecreatesDefaults()
     {
         using var temp = new TempWorkspace();
@@ -697,6 +719,10 @@ public sealed class CoreRuntimeTests
         Assert.Empty(catalog.ValidationErrors);
         Assert.True(catalog.Packages.TryGetValue("widgetdesk-core", out var package));
         Assert.Equal("System Widgets", package.DisplayName);
+        Assert.True(package.Protected);
+        Assert.Equal("trusted", package.NativeTrust);
+        Assert.Equal("1.0.0", package.SdkVersion);
+        Assert.Equal("0.1.0", package.MinimumWidgetDeskVersion);
         Assert.Equal("macos-glass", package.DefaultThemeId);
         Assert.Contains(package.Categories, category => category.Id == "time-date" && category.DisplayName == "Time And Date");
 

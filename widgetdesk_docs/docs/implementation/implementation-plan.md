@@ -496,6 +496,17 @@ Acceptance:
 
 Goal: make native package loading operationally safe enough for controlled use.
 
+Current implementation status:
+
+- Package manifests include native trust and compatibility fields: `nativeTrust`, `sdkVersion`, and `minimumWidgetDeskVersion`.
+- Native loading requires both `protected: true` and `nativeTrust: "trusted"`.
+- `NativePackageLoader` skips packages without native trust and skips non-protected packages even if they declare native trust.
+- Loader validates manifest `sdkVersion` against `WidgetDeskSdkInfo` and `minimumWidgetDeskVersion` against `WidgetDeskRuntimeInfo.Version`.
+- `widgetdesk-core/package.json` declares the current trusted built-in compatibility fields.
+- First-run seeding copies package directories recursively; tests prove package `native/**` files are preserved when bundled defaults contain them.
+- `scripts/publish-mvp.ps1` publishes app defaults through the app project, so package `native/**` files under defaults are preserved in the MVP package.
+- `native-package-runbook.md` documents install, disable, rollback, trust, compatibility, crash risk, and diagnostics.
+
 Build:
 
 - explicit trust policy for native packages
@@ -505,10 +516,10 @@ Build:
 
 Acceptance:
 
-- packages without native trust are not loaded by default
-- protected built-in packages can load trusted built-in native implementations
-- published MVP package preserves native package files
-- docs explain trust, compatibility, crash risk, and rollback
+- [x] packages without native trust are not loaded by default
+- [x] protected built-in packages can load trusted built-in native implementations
+- [x] published MVP package preserves native package files
+- [x] docs explain trust, compatibility, crash risk, and rollback
 
 ## Later
 

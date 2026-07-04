@@ -61,6 +61,9 @@ public sealed class WidgetPackageManifest
     public string Author { get; set; } = "";
     public string Version { get; set; } = "";
     public bool Protected { get; set; }
+    public string NativeTrust { get; set; } = "";
+    public string SdkVersion { get; set; } = "";
+    public string MinimumWidgetDeskVersion { get; set; } = "";
     public string DefaultThemeId { get; set; } = "";
     public List<WidgetCategoryManifest> Categories { get; set; } = [];
     public List<string> WidgetDefinitionIds { get; set; } = [];

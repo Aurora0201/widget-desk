@@ -20,7 +20,10 @@ public sealed class NativePackageLoader : IDisposable
     {
         foreach (var (packageId, manifest) in catalog.Packages)
         {
-            if (!manifest.Protected)
+            if (!IsTrustedForNativeLoad(manifest))
+                continue;
+
+            if (!IsCompatible(manifest, packageId))
                 continue;
 
             var nativeDir = Path.Combine(packagesDirectory, packageId, "native");
@@ -54,6 +57,68 @@ public sealed class NativePackageLoader : IDisposable
                 LoadPackageDll(pluginHost, packageId, dllPath);
             }
         }
+    }
+
+    private static bool IsTrustedForNativeLoad(WidgetPackageManifest manifest)
+    {
+        return manifest.Protected &&
+            string.Equals(manifest.NativeTrust, "trusted", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool IsCompatible(WidgetPackageManifest manifest, string packageId)
+    {
+        if (!string.IsNullOrWhiteSpace(manifest.SdkVersion))
+        {
+            if (!Version.TryParse(manifest.SdkVersion, out var packageSdkVersion))
+            {
+                _diagnostics.Add(new PackageLoadDiagnostic(
+                    packageId,
+                    PackageLoadOutcome.SdkVersionMismatch,
+                    $"Package sdkVersion '{manifest.SdkVersion}' is not a valid version."));
+                return false;
+            }
+
+            if (packageSdkVersion > WidgetDeskSdkInfo.Version)
+            {
+                _diagnostics.Add(new PackageLoadDiagnostic(
+                    packageId,
+                    PackageLoadOutcome.SdkVersionMismatch,
+                    $"Package sdkVersion {packageSdkVersion} is newer than runtime SDK {WidgetDeskSdkInfo.Version}."));
+                return false;
+            }
+
+            if (packageSdkVersion < WidgetDeskSdkInfo.MinimumSupportedVersion)
+            {
+                _diagnostics.Add(new PackageLoadDiagnostic(
+                    packageId,
+                    PackageLoadOutcome.SdkVersionMismatch,
+                    $"Package sdkVersion {packageSdkVersion} is older than minimum supported SDK {WidgetDeskSdkInfo.MinimumSupportedVersion}."));
+                return false;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(manifest.MinimumWidgetDeskVersion))
+        {
+            if (!Version.TryParse(manifest.MinimumWidgetDeskVersion, out var minimumWidgetDeskVersion))
+            {
+                _diagnostics.Add(new PackageLoadDiagnostic(
+                    packageId,
+                    PackageLoadOutcome.LoadException,
+                    $"Package minimumWidgetDeskVersion '{manifest.MinimumWidgetDeskVersion}' is not a valid version."));
+                return false;
+            }
+
+            if (minimumWidgetDeskVersion > WidgetDeskRuntimeInfo.Version)
+            {
+                _diagnostics.Add(new PackageLoadDiagnostic(
+                    packageId,
+                    PackageLoadOutcome.LoadException,
+                    $"Package requires WidgetDesk {minimumWidgetDeskVersion} but runtime is {WidgetDeskRuntimeInfo.Version}."));
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool RequiresPackageLocalNativeDll(PackageCatalog catalog, string packageId)

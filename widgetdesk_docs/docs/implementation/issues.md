@@ -550,19 +550,20 @@ Make native package loading operationally safe enough for controlled local use.
 
 ## Acceptance criteria
 
-- [ ] Add an explicit trust policy for native packages.
-- [ ] Packages without native trust are not loaded by default.
-- [ ] Protected built-in packages can load trusted built-in native implementations.
-- [ ] Package metadata records SDK version and minimum WidgetDesk version.
-- [ ] `scripts/publish-mvp.ps1` and first-run seeding preserve package `native/**` files.
-- [ ] Docs explain installing, disabling, rolling back, and diagnosing native packages.
-- [ ] Existing smoke commands and tests still pass.
+- [x] Add an explicit trust policy for native packages.
+- [x] Packages without native trust are not loaded by default.
+- [x] Protected built-in packages can load trusted built-in native implementations.
+- [x] Package metadata records SDK version and minimum WidgetDesk version.
+- [x] `scripts/publish-mvp.ps1` and first-run seeding preserve package `native/**` files.
+- [x] Docs explain installing, disabling, rolling back, and diagnosing native packages.
+- [x] Existing smoke commands and tests still pass.
 
 ## Suggested implementation notes
 
 - Trust policy can be local and conservative for the first pass.
 - Package signing and marketplace policy remain later work.
 - Keep user-writable package state outside the publish directory.
+- Native loading currently requires `protected: true` plus `nativeTrust: "trusted"`.
 
 ## Blocked by
 

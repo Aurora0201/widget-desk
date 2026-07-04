@@ -9,14 +9,35 @@ namespace WidgetDesk.Tests;
 public sealed class NativePackageLoaderTests
 {
     [Fact]
-    public void Loader_SkipsNonProtectedPackages()
+    public void Loader_SkipsPackagesWithoutNativeTrust()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+
+        var pkgDir = Directory.CreateDirectory(Path.Combine(temp.Path, "packages", "test-no-trust"));
+        File.WriteAllText(Path.Combine(pkgDir.FullName, "package.json"),
+            """{"id":"test-no-trust","displayName":"Test","protected":true,"widgetDefinitionIds":[],"themeIds":[]}""");
+        Directory.CreateDirectory(Path.Combine(pkgDir.FullName, "native"));
+
+        var catalog = config.LoadPackageCatalog();
+        var host = new PluginHost();
+        host.RegisterBuiltIns(config);
+
+        var loader = new NativePackageLoader();
+        loader.LoadNativePackages(host, catalog, config.PackagesDirectory);
+
+        Assert.Empty(loader.Diagnostics);
+    }
+
+    [Fact]
+    public void Loader_SkipsNonProtectedPackagesEvenWhenNativeTrustIsSet()
     {
         using var temp = new TempWorkspace();
         using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
 
         var pkgDir = Directory.CreateDirectory(Path.Combine(temp.Path, "packages", "test-unprotected"));
         File.WriteAllText(Path.Combine(pkgDir.FullName, "package.json"),
-            """{"id":"test-unprotected","displayName":"Test","protected":false,"widgetDefinitionIds":[],"themeIds":[]}""");
+            """{"id":"test-unprotected","displayName":"Test","protected":false,"nativeTrust":"trusted","widgetDefinitionIds":[],"themeIds":[]}""");
         Directory.CreateDirectory(Path.Combine(pkgDir.FullName, "native"));
 
         var catalog = config.LoadPackageCatalog();
@@ -37,7 +58,7 @@ public sealed class NativePackageLoaderTests
 
         var pkgDir = Directory.CreateDirectory(Path.Combine(temp.Path, "packages", "test-protected"));
         File.WriteAllText(Path.Combine(pkgDir.FullName, "package.json"),
-            """{"id":"test-protected","displayName":"Test","protected":true,"widgetDefinitionIds":[],"themeIds":[]}""");
+            """{"id":"test-protected","displayName":"Test","protected":true,"nativeTrust":"trusted","widgetDefinitionIds":[],"themeIds":[]}""");
 
         var catalog = config.LoadPackageCatalog();
         var host = new PluginHost();
@@ -60,7 +81,7 @@ public sealed class NativePackageLoaderTests
 
             var pkgDir = Directory.CreateDirectory(Path.Combine(tempPath, "packages", "test-protected"));
             File.WriteAllText(Path.Combine(pkgDir.FullName, "package.json"),
-                """{"id":"test-protected","displayName":"Test","protected":true,"widgetDefinitionIds":[],"themeIds":[]}""");
+                """{"id":"test-protected","displayName":"Test","protected":true,"nativeTrust":"trusted","widgetDefinitionIds":[],"themeIds":[]}""");
 
             var nativeDir = Directory.CreateDirectory(Path.Combine(pkgDir.FullName, "native"));
             var coreDllPath = typeof(WidgetDesk.Core.LayoutDiffAnalyzer).Assembly.Location;
@@ -92,7 +113,7 @@ public sealed class NativePackageLoaderTests
         using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
         var packageDir = Directory.CreateDirectory(Path.Combine(config.PackagesDirectory, "test-native-missing"));
         File.WriteAllText(Path.Combine(packageDir.FullName, "package.json"),
-            """{"id":"test-native-missing","displayName":"Missing Native","protected":true,"widgetDefinitionIds":["test-native-missing.sample"],"themeIds":[]}""");
+            """{"id":"test-native-missing","displayName":"Missing Native","protected":true,"nativeTrust":"trusted","widgetDefinitionIds":["test-native-missing.sample"],"themeIds":[]}""");
         var widgetsDir = Directory.CreateDirectory(Path.Combine(packageDir.FullName, "widgets"));
         File.WriteAllText(Path.Combine(widgetsDir.FullName, "sample.json"),
             """
@@ -118,6 +139,50 @@ public sealed class NativePackageLoaderTests
         var diagnostic = Assert.Single(loader.Diagnostics);
         Assert.Equal(PackageLoadOutcome.LoadException, diagnostic.Outcome);
         Assert.Contains("no native directory", diagnostic.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Loader_RejectsFutureSdkCompatibility()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+        var packageDir = Directory.CreateDirectory(Path.Combine(config.PackagesDirectory, "test-future-sdk"));
+        File.WriteAllText(Path.Combine(packageDir.FullName, "package.json"),
+            """{"id":"test-future-sdk","displayName":"Future SDK","protected":true,"nativeTrust":"trusted","sdkVersion":"99.0.0","widgetDefinitionIds":[],"themeIds":[]}""");
+        Directory.CreateDirectory(Path.Combine(packageDir.FullName, "native"));
+
+        var catalog = config.LoadPackageCatalog();
+        var host = new PluginHost();
+        host.RegisterBuiltIns(config);
+
+        var loader = new NativePackageLoader();
+        loader.LoadNativePackages(host, catalog, config.PackagesDirectory);
+
+        var diagnostic = Assert.Single(loader.Diagnostics);
+        Assert.Equal(PackageLoadOutcome.SdkVersionMismatch, diagnostic.Outcome);
+        Assert.Contains("newer than runtime SDK", diagnostic.Message);
+    }
+
+    [Fact]
+    public void Loader_RejectsFutureWidgetDeskCompatibility()
+    {
+        using var temp = new TempWorkspace();
+        using var config = new ConfigStore(temp.Path, Dispatcher.CurrentDispatcher);
+        var packageDir = Directory.CreateDirectory(Path.Combine(config.PackagesDirectory, "test-future-app"));
+        File.WriteAllText(Path.Combine(packageDir.FullName, "package.json"),
+            """{"id":"test-future-app","displayName":"Future App","protected":true,"nativeTrust":"trusted","minimumWidgetDeskVersion":"99.0.0","widgetDefinitionIds":[],"themeIds":[]}""");
+        Directory.CreateDirectory(Path.Combine(packageDir.FullName, "native"));
+
+        var catalog = config.LoadPackageCatalog();
+        var host = new PluginHost();
+        host.RegisterBuiltIns(config);
+
+        var loader = new NativePackageLoader();
+        loader.LoadNativePackages(host, catalog, config.PackagesDirectory);
+
+        var diagnostic = Assert.Single(loader.Diagnostics);
+        Assert.Equal(PackageLoadOutcome.LoadException, diagnostic.Outcome);
+        Assert.Contains("requires WidgetDesk", diagnostic.Message);
     }
 
     private static void CleanupTempDirectory(string path)
@@ -280,7 +345,7 @@ public sealed class NativePackageLoaderTests
         var packageId = "test-native";
         var packageDir = Directory.CreateDirectory(Path.Combine(config.PackagesDirectory, packageId));
         File.WriteAllText(Path.Combine(packageDir.FullName, "package.json"),
-            """{"id":"test-native","displayName":"Test Native","protected":true,"widgetDefinitionIds":[],"themeIds":[]}""");
+            """{"id":"test-native","displayName":"Test Native","protected":true,"nativeTrust":"trusted","sdkVersion":"1.0.0","minimumWidgetDeskVersion":"0.1.0","widgetDefinitionIds":[],"themeIds":[]}""");
         var nativeDir = Directory.CreateDirectory(Path.Combine(packageDir.FullName, "native"));
 
         BuildNativePackageProject(temp.Path, nativeDir.FullName, packageId, "native:TestRenderer");

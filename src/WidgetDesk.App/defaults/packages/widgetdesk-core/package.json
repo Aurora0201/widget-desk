@@ -4,6 +4,9 @@
   "author": "WidgetDesk",
   "version": "0.1.0",
   "protected": true,
+  "nativeTrust": "trusted",
+  "sdkVersion": "1.0.0",
+  "minimumWidgetDeskVersion": "0.1.0",
   "defaultThemeId": "macos-glass",
   "categories": [
     { "id": "time-date", "displayName": "Time And Date", "sortOrder": 10 },

@@ -1018,13 +1018,25 @@ public sealed class ConfigStore : IDisposable
 
     public void Dispose()
     {
-        _configWatcher.Dispose();
-        _themeWatcher.Dispose();
-        _webWidgetWatcher.Dispose();
+        DisposeWatcher(_configWatcher);
+        DisposeWatcher(_themeWatcher);
+        DisposeWatcher(_webWidgetWatcher);
         _saveTimer.Stop();
         foreach (var timer in _reloadTimers.Values)
         {
             timer.Stop();
+        }
+    }
+
+    private static void DisposeWatcher(FileSystemWatcher watcher)
+    {
+        try
+        {
+            watcher.Dispose();
+        }
+        catch (NullReferenceException)
+        {
+            // FileSystemWatcher can race with temporary-directory teardown on Windows.
         }
     }
 }

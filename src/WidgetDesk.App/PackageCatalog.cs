@@ -68,6 +68,24 @@ public sealed class PackageCatalog
                 continue;
             }
 
+            if (!string.IsNullOrWhiteSpace(package.NativeTrust) &&
+                !string.Equals(package.NativeTrust, "trusted", StringComparison.OrdinalIgnoreCase))
+            {
+                errors.Add($"Package '{package.Id}' nativeTrust '{package.NativeTrust}' is not valid. Use 'trusted' or omit the field.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(package.SdkVersion) &&
+                !Version.TryParse(package.SdkVersion, out _))
+            {
+                errors.Add($"Package '{package.Id}' sdkVersion '{package.SdkVersion}' is not a valid version.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(package.MinimumWidgetDeskVersion) &&
+                !Version.TryParse(package.MinimumWidgetDeskVersion, out _))
+            {
+                errors.Add($"Package '{package.Id}' minimumWidgetDeskVersion '{package.MinimumWidgetDeskVersion}' is not a valid version.");
+            }
+
             // Load widget definitions
             var widgetsDir = Path.Combine(packageDir, "widgets");
             if (Directory.Exists(widgetsDir))

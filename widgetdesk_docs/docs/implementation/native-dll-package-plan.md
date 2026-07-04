@@ -194,6 +194,8 @@ Acceptance:
 
 Purpose: make native package loading operationally safe enough for controlled use.
 
+Status: complete for the controlled local path. Native package loading now requires explicit `nativeTrust: "trusted"` on protected packages, package compatibility fields record `sdkVersion` and `minimumWidgetDeskVersion`, bundled package `native/**` files are preserved by publish and first-run seeding, and `native-package-runbook.md` documents trust, compatibility, diagnostics, disabling, and rollback.
+
 Build:
 
 - add explicit trust policy for native packages
