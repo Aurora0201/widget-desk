@@ -17,6 +17,7 @@ export type ManagerState = {
   widgetLibrary: WidgetCard[];
   developer: {
     configDirectory: string;
+    nativePackageDiagnostics: NativePackageDiagnostic[];
     runningWidgets: DeveloperWidget[];
   };
 };
@@ -143,4 +144,12 @@ export type DeveloperWidget = {
   locked: boolean;
   interactionMode: string;
   bounds: { x: number; y: number; width: number; height: number };
+};
+
+export type NativePackageDiagnostic = {
+  packageId: string;
+  outcome: string;
+  message: string;
+  exceptionType: string;
+  exceptionMessage: string;
 };

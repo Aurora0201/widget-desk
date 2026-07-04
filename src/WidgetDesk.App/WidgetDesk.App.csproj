@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\WidgetDesk.Core\WidgetDesk.Core.csproj" />
+    <ProjectReference Include="..\WidgetDesk.Sdk\WidgetDesk.Sdk.csproj" />
   </ItemGroup>
 
 </Project>

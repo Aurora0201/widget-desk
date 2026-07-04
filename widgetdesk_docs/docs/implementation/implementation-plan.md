@@ -451,6 +451,31 @@ Acceptance:
 
 Goal: load package-local `native/*.dll` assemblies and let trusted packages register runtime capabilities.
 
+Current implementation status:
+
+- Implemented as a first-pass trusted native loader for protected packages only.
+- `src/WidgetDesk.App/NativePackageLoader.cs` scans `native/*.dll` under each protected package in the package catalog.
+- Uses a collectible `AssemblyLoadContext` per DLL and `AssemblyDependencyResolver` for package dependency resolution.
+- Discovers types implementing `WidgetDesk.Sdk.INativeWidgetPackage` from loaded assemblies.
+- Validates: `PackageId` matches package manifest, `SdkVersion` is within `[MinimumSupportedVersion, Version]`.
+- `SdkRegistrationContext` bridges `INativePackageRegistrationContext` into PluginHost registries:
+  - `RegisterRenderer` to `PluginHost.NativeImplementationRegistry` via `SdkWidgetRendererAdapter`
+  - `RegisterAction` to `PluginHost.ActionRegistrars` via adapter
+  - `RegisterDataProvider` is recorded as diagnostic-only for this pass
+- Records `PackageLoadDiagnostic` for Success, missing DLL, MissingEntrypoint, SdkVersionMismatch, LoadException, and DuplicateRegistration.
+- `PluginHost` and `AppHost` expose native package diagnostics.
+- Manager Developer diagnostics now include a native package diagnostics table.
+- `AppHost.StartAsync` wires the loader after `RegisterBuiltIns`, before `_runtime.StartAsync`.
+- Loader does not throw from the normal startup path; errors are captured as diagnostics.
+- Tests cover protected package gating, missing native directory, missing entrypoint, duplicate renderer registration, action bridge, SDK context bridge, startup non-throw behavior, and a real temporary native DLL registering a renderer.
+- `SdkWidgetRendererAdapter` wraps `Sdk.IWidgetRenderer` into the app's `IWidgetRenderer` with a placeholder WPF `Border` + `TextBlock` view.
+- `SdkWidgetContext` adapts `WidgetRuntimeContext` to `Sdk.IWidgetContext`.
+
+Not yet implemented (remaining Stage 19 gaps):
+- Full SDK data provider wire-in.
+- Trust policy for non-protected packages beyond the current protected-package gate; this remains Stage 20 scope.
+- A real protected package with a `native/*.dll` entrypoint in the built-in distribution.
+
 Build:
 
 - `NativePackageLoader`
@@ -461,10 +486,11 @@ Build:
 
 Acceptance:
 
-- a local package with `native/*.dll` can register a renderer
-- failed native loading does not crash startup
-- Developer diagnostics show native package load results
-- untrusted or unknown native packages are disabled or restricted until trust policy exists
+- [x] a local package with `native/*.dll` can register a renderer
+- [x] failed native loading does not crash startup
+- [x] Developer diagnostics show native package load results
+- [x] untrusted or unknown native packages are disabled or restricted until trust policy exists
+- [ ] native data provider bridge is implemented beyond diagnostics
 
 ## Stage 20: Package Trust, Compatibility, And Publish Behavior
 

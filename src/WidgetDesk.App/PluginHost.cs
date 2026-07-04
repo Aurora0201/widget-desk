@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Windows;
+using WidgetDesk.Sdk;
 
 namespace WidgetDesk.App;
 
@@ -8,6 +9,7 @@ public sealed class PluginHost
     public Dictionary<string, WidgetDefinition> WidgetRegistry { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, Func<WidgetRuntimeContext, IWidgetRenderer>> RendererRegistry { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, Func<WidgetRuntimeContext, IWidgetRenderer>> NativeImplementationRegistry { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<PackageLoadDiagnostic> NativePackageDiagnostics { get; } = [];
     public List<IDataProvider> DataProviders { get; } = [];
     public List<Action<ActionService>> ActionRegistrars { get; } = [];
 

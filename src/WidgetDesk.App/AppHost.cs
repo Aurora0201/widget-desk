@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using WidgetDesk.Sdk;
 using Forms = System.Windows.Forms;
 
 namespace WidgetDesk.App;
@@ -10,6 +11,7 @@ public sealed class AppHost : IDisposable
     private ManagerWindow? _managerWindow;
     private ConfigStore? _configStore;
     private PluginHost? _pluginHost;
+    private NativePackageLoader? _nativePackageLoader;
     private DataHub? _dataHub;
     private WidgetRuntime? _runtime;
     private ActionService? _actionService;
@@ -21,6 +23,7 @@ public sealed class AppHost : IDisposable
     public string CurrentThemeId => ThemeEngine.Current.Id;
     public string ConfigDirectory => _configStore?.ConfigDirectory ?? "";
     public IReadOnlyList<WidgetInstance> CurrentWidgets => _runtime?.CurrentWidgets ?? [];
+    public IReadOnlyList<PackageLoadDiagnostic> NativePackageDiagnostics => _pluginHost?.NativePackageDiagnostics ?? [];
     public string UserDataDirectory => _userDataDirectory;
 
     public AppHost(string? userDataDirectory = null)
@@ -36,6 +39,11 @@ public sealed class AppHost : IDisposable
         _configStore = new ConfigStore(_userDataDirectory, Application.Current.Dispatcher);
         _pluginHost = new PluginHost();
         _pluginHost.RegisterBuiltIns(_configStore);
+
+        var catalog = _configStore.LoadPackageCatalog();
+        _nativePackageLoader = new NativePackageLoader();
+        _nativePackageLoader.LoadNativePackages(_pluginHost, catalog, _configStore.PackagesDirectory);
+        _pluginHost.NativePackageDiagnostics.AddRange(_nativePackageLoader.Diagnostics);
 
         _dataHub = new DataHub(Application.Current.Dispatcher);
         foreach (var provider in _pluginHost.DataProviders)
@@ -372,6 +380,7 @@ public sealed class AppHost : IDisposable
         _trayIcon.Dispose();
         _managerWindow?.Close();
         _runtime?.Dispose();
+        _nativePackageLoader?.Dispose();
         _dataHub?.Dispose();
         _configStore?.Dispose();
     }

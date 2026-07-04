@@ -539,6 +539,14 @@ public sealed class ManagerBridge
             developer = new
             {
                 configDirectory = _host.ConfigDirectory,
+                nativePackageDiagnostics = _host.NativePackageDiagnostics.Select(diagnostic => new
+                {
+                    diagnostic.PackageId,
+                    outcome = diagnostic.Outcome.ToString(),
+                    diagnostic.Message,
+                    exceptionType = diagnostic.Exception?.GetType().Name ?? "",
+                    exceptionMessage = diagnostic.Exception?.Message ?? ""
+                }),
                 runningWidgets = _host.CurrentWidgets.Select(widget => new
                 {
                     widget.InstanceId,

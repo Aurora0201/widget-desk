@@ -521,20 +521,22 @@ Load package-local `native/*.dll` assemblies for trusted packages and let them r
 
 ## Acceptance criteria
 
-- [ ] Add `NativePackageLoader`.
-- [ ] Use `AssemblyLoadContext` for package assembly loading.
-- [ ] Discover a declared entrypoint type from package metadata or native package metadata.
-- [ ] Native package entrypoints can register renderer factories.
-- [ ] Diagnostics cover missing DLL, missing entrypoint, version mismatch, load exception, and duplicate registration.
-- [ ] Failed native loading does not crash startup.
-- [ ] Developer diagnostics expose native package load results.
-- [ ] Untrusted or unknown native packages are disabled or restricted until trust policy exists.
+- [x] Add `NativePackageLoader`.
+- [x] Use `AssemblyLoadContext` for package assembly loading.
+- [x] Discover an entrypoint type implementing `INativeWidgetPackage`.
+- [x] Native package entrypoints can register renderer factories.
+- [x] Diagnostics cover missing DLL, missing entrypoint, version mismatch, load exception, duplicate registration, and success.
+- [x] Failed native loading does not crash startup.
+- [x] Developer diagnostics expose native package load results.
+- [x] Untrusted or unknown native packages are disabled or restricted until trust policy exists.
+- [ ] Native data provider registration is bridged into `DataHub` providers.
 
 ## Suggested implementation notes
 
 - Keep same-process loading explicitly trusted.
 - Package unload can be deferred if it would complicate the first vertical slice.
 - Do not implement marketplace, package signing, or remote package install in this issue.
+- The first implementation bridges renderers and actions; data provider registration is recorded diagnostically and should be wired in a follow-up once the provider contract is designed.
 
 ## Blocked by
 

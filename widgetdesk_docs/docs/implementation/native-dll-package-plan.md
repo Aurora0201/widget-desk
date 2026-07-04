@@ -13,13 +13,15 @@ WidgetDesk already has package-owned widget metadata:
 - built-in widget manifests declare `renderer` and `implementationRef`.
 - Web widgets resolve package-local `web/**` assets through `implementationRef`.
 
-The implementation side is still mostly built-in:
+The implementation side:
 
 - `PluginHost.RegisterBuiltIns` registers trusted C# renderers, data providers, and actions.
-- native built-in widgets use `implementationRef` as metadata, but renderer creation still depends on a `widgetType` switch.
-- `FallbackDefinitions` still provide compatibility widget definitions if the built-in package is missing.
-- `WidgetDesk.Sdk` now defines the native package entrypoint, registration context, renderer factory, renderer lifecycle, widget context, SDK version metadata, and native package load diagnostic shapes.
-- there is no assembly loader yet, and runtime package diagnostics for actual DLL load failures are still planned for Stage 19.
+- native built-in widgets use `implementationRef` as metadata, and renderer creation resolves through `NativeImplementationRegistry` via `implementationRef` (Stage 17).
+- `FallbackDefinitions` provide compatibility widget definitions if the built-in package is missing.
+- `WidgetDesk.Sdk` defines the native package entrypoint, registration context, renderer factory, renderer lifecycle, widget context, SDK version metadata, and native package load diagnostic shapes (Stage 18).
+- `NativePackageLoader` loads `native/*.dll` from protected packages using `AssemblyLoadContext`, discovers `INativeWidgetPackage` entrypoints, validates version compatibility, and registers renderer/action capabilities through `SdkRegistrationContext` (Stage 19).
+- Package load outcomes are captured as `PackageLoadDiagnostic` and exposed via `PluginHost.NativePackageDiagnostics`.
+- There is no trust policy yet for non-protected packages (deferred to Stage 20).
 
 ## Target Shape
 
@@ -170,6 +172,8 @@ Acceptance:
 ### Stage 19: Load Trusted Native Package DLLs
 
 Purpose: load package-local `native/*.dll` assemblies and let them register capabilities.
+
+Status: first pass complete. `NativePackageLoader` loads protected package DLLs from `native/*.dll` through `AssemblyLoadContext`, discovers `INativeWidgetPackage`, validates SDK version, bridges renderer factories into `PluginHost.NativeImplementationRegistry`, records load diagnostics, and exposes those diagnostics in Manager Developer diagnostics. Native data provider registration is still diagnostic-only.
 
 Build:
 

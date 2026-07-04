@@ -692,6 +692,33 @@ function Developer({ state }: { state: ManagerState }) {
       <div className="overflow-hidden rounded-lg border border-desk-line bg-white">
         <table className="w-full border-collapse text-left text-sm">
           <thead className="bg-slate-50 text-slate-700">
+            <tr>
+              <th className="p-3">Package</th>
+              <th className="p-3">Outcome</th>
+              <th className="p-3">Message</th>
+              <th className="p-3">Exception</th>
+            </tr>
+          </thead>
+          <tbody>
+            {state.developer.nativePackageDiagnostics.length === 0 && (
+              <tr className="border-t border-desk-line">
+                <td className="p-3 text-desk-muted" colSpan={4}>No native package load diagnostics.</td>
+              </tr>
+            )}
+            {state.developer.nativePackageDiagnostics.map((diagnostic, index) => (
+              <tr className="border-t border-desk-line" key={`${diagnostic.packageId}-${diagnostic.outcome}-${index}`}>
+                <td className="p-3">{diagnostic.packageId}</td>
+                <td className="p-3">{diagnostic.outcome}</td>
+                <td className="p-3">{diagnostic.message}</td>
+                <td className="p-3">{diagnostic.exceptionType || "-"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="overflow-hidden rounded-lg border border-desk-line bg-white">
+        <table className="w-full border-collapse text-left text-sm">
+          <thead className="bg-slate-50 text-slate-700">
             <tr><th className="p-3">InstanceId</th><th className="p-3">Type</th><th className="p-3">Implementation</th><th className="p-3">Renderer</th><th className="p-3">Impl.Ref</th><th className="p-3">Enabled</th><th className="p-3">Interaction</th><th className="p-3">Raw bounds</th></tr>
           </thead>
           <tbody>

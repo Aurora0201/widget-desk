@@ -161,6 +161,7 @@ function previewState() {
     widgetLibrary: [],
     developer: {
       configDirectory: "%AppData%/WidgetDesk",
+      nativePackageDiagnostics: [],
       runningWidgets: [clock]
     }
   };
