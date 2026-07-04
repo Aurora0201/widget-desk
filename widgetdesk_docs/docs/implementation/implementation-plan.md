@@ -365,7 +365,7 @@ Current implementation status:
 - Widget manifests include `renderer` and `implementationRef`.
 - Native built-ins use package metadata plus trusted built-in C# renderers.
 - `core.weather` uses `renderer: "webview2"` and `implementationRef: "web/weather-card/index.html"`.
-- `ConfigStore.ResolveWebWidgetEntry` resolves package-local `web/**` entries first, then falls back to legacy `widgets/*/widget.json` for compatibility.
+- `ConfigStore.ResolveWebWidgetEntry` resolves package-local `web/**` entries from the package catalog; legacy `widgets/*/widget.json` discovery has been removed from the default runtime path.
 
 ## Later
 

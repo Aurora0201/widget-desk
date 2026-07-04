@@ -29,7 +29,7 @@ dotnet publish src\WidgetDesk.App\WidgetDesk.App.csproj -c Release -o artifacts\
 Expected package contents:
 
 - `WidgetDesk.App.exe`: main runtime executable
-- `defaults/`: read-only default config, themes, widget settings, and web widget assets
+- `defaults/`: read-only default config and package-owned widget/theme/web assets
 - runtime `.dll`, `.json`, and WebView2 dependency files
 
 ## Run
@@ -69,7 +69,7 @@ On first launch, WidgetDesk seeds missing files into:
           index.html
 ```
 
-Current compatibility note: the runtime now loads package manifests from `packages/widgetdesk-core` first. Legacy top-level `themes/` and `widgets/` directories may still be seeded for older ThemeEngine/Web Widget compatibility, but new runtime and Manager work should use the package catalog and package-local `web/**` assets.
+Current package note: default themes, widget manifests, and web assets are package-local under `packages/widgetdesk-core`. The runtime no longer seeds legacy top-level `themes/` or `widgets/` directories.
 
 Existing user files are not overwritten during normal startup.
 

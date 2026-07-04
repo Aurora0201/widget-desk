@@ -543,13 +543,14 @@ public sealed class CoreRuntimeTests
             Assert.True(File.Exists(Path.Combine(widgetsDir, "launcher-main.json")));
             Assert.True(File.Exists(Path.Combine(widgetsDir, "calendar-main.json")));
 
-            var themesDir = Path.Combine(temp.Path, "themes");
-            Assert.True(File.Exists(Path.Combine(themesDir, "macos-glass.json")));
-            Assert.True(File.Exists(Path.Combine(themesDir, "minimal-solid.json")));
-
-            var webDir = Path.Combine(temp.Path, "widgets", "weather-card");
-            Assert.True(File.Exists(Path.Combine(webDir, "widget.json")));
-            Assert.True(File.Exists(Path.Combine(webDir, "dist", "index.html")));
+            var corePackageDir = Path.Combine(temp.Path, "packages", "widgetdesk-core");
+            Assert.True(File.Exists(Path.Combine(corePackageDir, "package.json")));
+            Assert.True(File.Exists(Path.Combine(corePackageDir, "themes", "macos-glass.json")));
+            Assert.True(File.Exists(Path.Combine(corePackageDir, "themes", "minimal-solid.json")));
+            Assert.True(File.Exists(Path.Combine(corePackageDir, "widgets", "weather.json")));
+            Assert.True(File.Exists(Path.Combine(corePackageDir, "web", "weather-card", "index.html")));
+            Assert.False(Directory.Exists(Path.Combine(temp.Path, "themes")));
+            Assert.False(Directory.Exists(Path.Combine(temp.Path, "widgets")));
 
             // Modify app.toml to add a marker
             File.WriteAllText(config.AppTomlPath, File.ReadAllText(config.AppTomlPath) + "\n# MARKER=modified\n");

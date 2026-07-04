@@ -217,22 +217,9 @@ public sealed class ResolvedTheme
         Tokens.TryGetValue(key, out var value) ? value : fallback;
 }
 
-public sealed class WebWidgetManifest
-{
-    public string Id { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string Version { get; set; } = "0.1.0";
-    public string Renderer { get; set; } = "webview2";
-    public string Entry { get; set; } = "";
-    public WidgetBounds DefaultSize { get; set; } = new() { Width = 320, Height = 220 };
-    public List<string> Permissions { get; set; } = [];
-    public List<string> Data { get; set; } = [];
-}
-
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true)]
 [JsonSerializable(typeof(LayoutDocument))]
 [JsonSerializable(typeof(WidgetSettingsDocument))]
-[JsonSerializable(typeof(WebWidgetManifest))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
 [JsonSerializable(typeof(ManagerBridgeEnvelope))]
 [JsonSerializable(typeof(ManagerBridgeResponse))]

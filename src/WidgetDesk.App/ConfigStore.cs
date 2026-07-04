@@ -41,8 +41,8 @@ public sealed class ConfigStore : IDisposable
         };
 
         _configWatcher = CreateWatcher(ConfigDirectory, OnConfigChanged);
-        _themeWatcher = CreateWatcher(ThemesDirectory, (_, _) => Debounce("theme", () => ThemeChanged?.Invoke(), 200));
-        _webWidgetWatcher = CreateWatcher(WebWidgetsDirectory, (_, _) => Debounce("web-widget", () => WebWidgetChanged?.Invoke(), 400));
+        _themeWatcher = CreateWatcher(PackagesDirectory, (_, _) => Debounce("theme", () => ThemeChanged?.Invoke(), 200));
+        _webWidgetWatcher = CreateWatcher(PackagesDirectory, (_, _) => Debounce("web-widget", () => WebWidgetChanged?.Invoke(), 400));
     }
 
     public event Action<IReadOnlyList<WidgetInstance>>? LayoutChanged;
@@ -52,8 +52,6 @@ public sealed class ConfigStore : IDisposable
 
     public string ConfigDirectory => Path.Combine(_baseDirectory, "config");
     public string WidgetsDirectory => Path.Combine(ConfigDirectory, "widgets");
-    public string ThemesDirectory => Path.Combine(_baseDirectory, "themes");
-    public string WebWidgetsDirectory => Path.Combine(_baseDirectory, "widgets");
     public string LayoutPath => Path.Combine(ConfigDirectory, "layout.json");
     public string AppTomlPath => Path.Combine(ConfigDirectory, "app.toml");
     public string PluginsPath => Path.Combine(ConfigDirectory, "plugins.json");
@@ -159,50 +157,13 @@ public sealed class ConfigStore : IDisposable
             }
         }
 
-        var manifestPath = Directory
-            .EnumerateFiles(WebWidgetsDirectory, "widget.json", SearchOption.AllDirectories)
-            .FirstOrDefault(path =>
-            {
-                var manifest = LoadWebWidgetManifest(path);
-                return manifest?.Id.Equals(widgetType, StringComparison.OrdinalIgnoreCase) == true;
-            });
-
-        if (manifestPath is null)
-        {
-            return "";
-        }
-
-        var manifest = LoadWebWidgetManifest(manifestPath);
-        return manifest is null ? "" : Path.Combine(Path.GetDirectoryName(manifestPath)!, manifest.Entry);
-    }
-
-    public IReadOnlyList<WebWidgetManifest> LoadWebWidgetManifests()
-    {
-        return Directory
-            .EnumerateFiles(WebWidgetsDirectory, "widget.json", SearchOption.AllDirectories)
-            .Select(LoadWebWidgetManifest)
-            .Where(manifest => manifest is not null)
-            .Cast<WebWidgetManifest>()
-            .ToList();
+        return "";
     }
 
     public ResolvedTheme LoadTheme(string themeId)
     {
-        var path = Path.Combine(ThemesDirectory, $"{themeId}.json");
-        if (!File.Exists(path))
-        {
-            path = Path.Combine(ThemesDirectory, "macos-glass.json");
-        }
-
         try
         {
-            if (File.Exists(path))
-            {
-                var tokens = JsonSerializer.Deserialize(File.ReadAllText(path), WidgetDeskJsonContext.Default.DictionaryStringString)
-                    ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                return new ResolvedTheme { Id = Path.GetFileNameWithoutExtension(path), Tokens = tokens };
-            }
-
             var catalog = LoadPackageCatalog();
             if (catalog.Themes.TryGetValue(themeId, out var manifest))
             {
@@ -605,18 +566,6 @@ public sealed class ConfigStore : IDisposable
             theme.PackageId.Equals(packageId, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static WebWidgetManifest? LoadWebWidgetManifest(string path)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize(File.ReadAllText(path), WidgetDeskJsonContext.Default.WebWidgetManifest);
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
     private static FileSystemWatcher CreateWatcher(string path, FileSystemEventHandler handler)
     {
         var watcher = new FileSystemWatcher(path)
@@ -630,84 +579,6 @@ public sealed class ConfigStore : IDisposable
         watcher.Deleted += handler;
         watcher.Renamed += (_, e) => handler(_, e);
         return watcher;
-    }
-
-    private void EnsureWeatherPackage()
-    {
-        var weatherDir = Path.Combine(WebWidgetsDirectory, "weather-card");
-        Directory.CreateDirectory(weatherDir);
-        Directory.CreateDirectory(Path.Combine(weatherDir, "dist"));
-
-        WriteIfMissing(Path.Combine(weatherDir, "widget.json"), """
-{
-  "id": "core.weather",
-  "name": "Weather",
-  "version": "0.1.0",
-  "renderer": "webview2",
-  "entry": "dist/index.html",
-  "defaultSize": { "x": 0, "y": 0, "width": 360, "height": 220 },
-  "permissions": [ "data.weather.read" ],
-  "data": [ "weather.current" ]
-}
-""");
-
-        WriteIfMissing(Path.Combine(weatherDir, "dist", "index.html"), """
-<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
-  <style>
-    :root { --wd-color-background-card: rgba(32,36,44,.82); --wd-color-text-primary: #f7f8fa; --wd-color-text-secondary: #b8c0cc; --wd-radius-card: 24px; }
-    html, body { margin:0; width:100%; height:100%; background:transparent; color:var(--wd-color-text-primary); font-family:'Segoe UI', sans-serif; overflow:hidden; }
-    .card { box-sizing:border-box; width:100vw; height:100vh; padding:24px; border-radius:var(--wd-radius-card); background:var(--wd-color-background-card); display:flex; flex-direction:column; justify-content:space-between; }
-    .temp { font-size:52px; font-weight:700; line-height:1; }
-    .muted { color:var(--wd-color-text-secondary); font-size:14px; }
-    .condition { font-size:18px; margin-top:8px; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div>
-      <div class="muted" id="location">Weather</div>
-      <div class="temp" id="temperature">--</div>
-      <div class="condition" id="condition">Waiting for DataHub</div>
-    </div>
-    <div class="muted" id="updated">WebBridge readying...</div>
-  </div>
-  <script>
-    const pending = new Map();
-    function send(method, params) {
-      const id = 'req-' + Math.random().toString(16).slice(2);
-      chrome.webview.postMessage({ id, type: 'invoke', method, params });
-      return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
-    }
-    chrome.webview.addEventListener('message', event => {
-      const message = event.data;
-      if (message.type === 'response' && pending.has(message.id)) {
-        const request = pending.get(message.id);
-        pending.delete(message.id);
-        message.ok ? request.resolve(message.result) : request.reject(message.error);
-      }
-      if (message.type === 'event' && message.event === 'theme.changed') {
-        for (const [key, value] of Object.entries(message.payload.cssVariables || {})) {
-          document.documentElement.style.setProperty(key, value);
-        }
-      }
-      if (message.type === 'event' && message.event === 'data.changed') {
-        const value = message.payload.snapshot.value;
-        document.getElementById('location').textContent = value.location || 'Weather';
-        document.getElementById('temperature').textContent = value.temperature + '°';
-        document.getElementById('condition').textContent = value.condition || '';
-        document.getElementById('updated').textContent = 'Updated ' + new Date(message.payload.snapshot.timestamp).toLocaleTimeString();
-      }
-    });
-    chrome.webview.postMessage({ type: 'ready' });
-    send('data.subscribe', { key: 'weather.current', parameters: { location: 'Shanghai' } }).catch(() => {});
-  </script>
-</body>
-</html>
-""");
     }
 
     private static LayoutDocument CreateDefaultLayout() => new()
@@ -747,17 +618,6 @@ public sealed class ConfigStore : IDisposable
             InteractionMode = interactionMode,
             SettingsRef = settingsRef
         };
-    }
-
-    private static void WriteIfMissing(string path, string content)
-    {
-        if (File.Exists(path))
-        {
-            return;
-        }
-
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, content, Encoding.UTF8);
     }
 
     private static void AtomicWrite(string path, string content)

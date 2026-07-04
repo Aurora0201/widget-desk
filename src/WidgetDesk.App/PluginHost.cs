@@ -70,25 +70,6 @@ public sealed class PluginHost
             }
         }
 
-        // Load web widget manifests (unchanged).
-        foreach (var manifest in configStore.LoadWebWidgetManifests())
-        {
-            if (!WidgetRegistry.ContainsKey(manifest.Id))
-            {
-                RegisterWidget(new WidgetDefinition
-                {
-                    Id = manifest.Id,
-                    Name = manifest.Name,
-                    DefaultRenderer = manifest.Renderer,
-                    DefaultSize = new Size(manifest.DefaultSize.Width, manifest.DefaultSize.Height),
-                    DefaultInteractionMode = WidgetInteractionMode.Passive,
-                    CanResize = true,
-                    RequiredDataKeys = manifest.Data,
-                    Permissions = manifest.Permissions
-                });
-            }
-        }
-
         // Renderer registry (unchanged).
         RendererRegistry["wpf"] = context => context.Instance.WidgetType switch
         {

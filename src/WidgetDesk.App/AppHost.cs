@@ -189,16 +189,15 @@ public sealed class AppHost : IDisposable
 
     public IReadOnlyList<string> GetInstalledThemeIds()
     {
-        if (_configStore is null || !Directory.Exists(_configStore.ThemesDirectory))
+        if (_configStore is null)
         {
             return [];
         }
 
-        return Directory
-            .EnumerateFiles(_configStore.ThemesDirectory, "*.json", SearchOption.TopDirectoryOnly)
-            .Select(Path.GetFileNameWithoutExtension)
-            .Where(id => !string.IsNullOrWhiteSpace(id))
-            .Cast<string>()
+        return _configStore
+            .LoadPackageCatalog()
+            .Themes
+            .Keys
             .OrderBy(id => id, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }

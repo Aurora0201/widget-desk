@@ -158,8 +158,8 @@ Support local Web Widget packages with manifests, validated permissions, local a
 
 ## Acceptance criteria
 
-- [x] legacy `widgets/*/widget.json` manifests are discovered and validated.
-- [x] migrate Web Widget package discovery to `packages/*/package.json`, `packages/*/widgets/*.json`, and `packages/*/web/**` for package manifest-driven widgets. Legacy `widgets/*/widget.json` remains as a compatibility fallback.
+- [x] Web Widget package discovery uses `packages/*/package.json`, `packages/*/widgets/*.json`, and `packages/*/web/**` for package manifest-driven widgets.
+- [x] legacy top-level `widgets/*/widget.json` discovery has been removed from the default runtime path.
 - [x] Local web assets load without arbitrary external navigation.
 - [x] Web widgets can request allowed data through the SDK.
 - [x] Denied data or action requests return structured errors.
@@ -183,7 +183,7 @@ This issue should not add new widget features. It should harden the app boundary
 - [x] The published app starts without depending on `src/WidgetDesk.App/config`, `src/WidgetDesk.App/themes`, or source-tree widget assets.
 - [x] The published package contains `defaults/` and does not contain editable top-level `config/`, `themes`, `widgets`, or `packages` directories.
 - [x] User-writable config is stored outside the publish directory, at `%AppData%/WidgetDesk`.
-- [x] First launch seeds default `app.toml`, `layout.json`, widget settings, themes, and bundled web widget assets into the user config root.
+- [x] First launch seeds default `app.toml`, `layout.json`, widget settings, and bundled package copies into the user data root.
 - [x] User layout, widget settings, and theme choice survive restart.
 - [x] Deleting the user config root recreates default config on next launch.
 - [x] Invalid `layout.json` preserves the last valid running state and records a diagnosable error.

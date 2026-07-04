@@ -208,15 +208,18 @@ public partial class App : System.Windows.Application
         AssertFileExists(System.IO.Path.Combine(widgetsDir, "launcher-main.json"), "launcher-main.json");
         AssertFileExists(System.IO.Path.Combine(widgetsDir, "calendar-main.json"), "calendar-main.json");
 
-        // Verify themes
-        var themesDir = System.IO.Path.Combine(dataDir, "themes");
-        AssertFileExists(System.IO.Path.Combine(themesDir, "macos-glass.json"), "macos-glass.json");
-        AssertFileExists(System.IO.Path.Combine(themesDir, "minimal-solid.json"), "minimal-solid.json");
+        // Verify package-local themes, manifests, and web assets
+        var corePackageDir = System.IO.Path.Combine(dataDir, "packages", "widgetdesk-core");
+        AssertFileExists(System.IO.Path.Combine(corePackageDir, "package.json"), "widgetdesk-core/package.json");
+        AssertFileExists(System.IO.Path.Combine(corePackageDir, "themes", "macos-glass.json"), "widgetdesk-core/themes/macos-glass.json");
+        AssertFileExists(System.IO.Path.Combine(corePackageDir, "themes", "minimal-solid.json"), "widgetdesk-core/themes/minimal-solid.json");
+        AssertFileExists(System.IO.Path.Combine(corePackageDir, "widgets", "weather.json"), "widgetdesk-core/widgets/weather.json");
+        AssertFileExists(System.IO.Path.Combine(corePackageDir, "web", "weather-card", "index.html"), "widgetdesk-core/web/weather-card/index.html");
 
-        // Verify web widget package
-        var webWidgetDir = System.IO.Path.Combine(dataDir, "widgets", "weather-card");
-        AssertFileExists(System.IO.Path.Combine(webWidgetDir, "widget.json"), "weather-card/widget.json");
-        AssertFileExists(System.IO.Path.Combine(webWidgetDir, "dist", "index.html"), "weather-card/dist/index.html");
+        if (Directory.Exists(System.IO.Path.Combine(dataDir, "themes")))
+            throw new InvalidOperationException("Legacy top-level themes directory should not be seeded");
+        if (Directory.Exists(System.IO.Path.Combine(dataDir, "widgets")))
+            throw new InvalidOperationException("Legacy top-level web widgets directory should not be seeded");
 
         // Verify runtime can start and reload
         await host.ReloadLayoutAsync();
